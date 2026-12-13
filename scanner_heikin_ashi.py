@@ -10,6 +10,8 @@ import sys
 import html
 from urllib.parse import quote, quote_plus
 import datetime as dt
+import json
+import urllib.request
 from zoneinfo import ZoneInfo
 import webbrowser
 from pathlib import Path
@@ -26,6 +28,8 @@ NB_TOP = 10              # nombre d'actions dans le classement des plus fortes h
 NB_VALEURS_ACTUS = 12    # nombre d'actions dont on affiche les actualités
 NB_TITRES = 4            # titres affichés par action
 AGE_MAX_ACTU_H = 72      # on ne garde que les actualités des 72 dernières heures
+URL_PRT = "https://www.prorealtime.com/fr/web"             # adresse de votre ProRealTime Web (ex. https://...) ; vide = bouton masqué
+TRADUIRE_EN_FRANCAIS = True   # traduction automatique des titres d'actualités
 
 # Liste de départ (codes Yahoo Finance). Ajoutez ou retirez librement.
 ACTIONS = {
@@ -750,6 +754,39 @@ def graphique(a, n=60):
     return "".join(s) + "</svg>"
 
 
+_cache_traduction = {}
+_echecs_traduction = [0]
+
+
+def traduire(texte):
+    """Traduit un titre en français (service gratuit de Google Translate). Échec : titre d'origine."""
+    if not TRADUIRE_EN_FRANCAIS or _echecs_traduction[0] >= 3:
+        return texte
+    if texte in _cache_traduction:
+        return _cache_traduction[texte]
+    try:
+        url = ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q="
+               + quote_plus(texte))
+        requete = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(requete, timeout=10) as r:
+            donnees = json.loads(r.read().decode("utf-8"))
+        fr = "".join(seg[0] for seg in donnees[0] if seg and seg[0]).strip()
+        _echecs_traduction[0] = 0
+    except Exception:
+        _echecs_traduction[0] += 1
+        return texte
+    _cache_traduction[texte] = fr or texte
+    return _cache_traduction[texte]
+
+
+def boutons_prt(nom):
+    """Bouton pour copier le nom (à coller dans la recherche de ProRealTime) et lien vers ProRealTime."""
+    lien = (f'<a class="voir" href="{html.escape(URL_PRT, quote=True)}" target="_blank" rel="noopener">'
+            f'Ouvrir ProRealTime ↗</a> ' if URL_PRT else "")
+    return (f'{lien}<button type="button" class="copier" data-nom="{html.escape(nom, quote=True)}">'
+            f'Copier le nom</button>')
+
+
 def lire_actu(n):
     """Extrait titre, lien, source et date d'une actualité Yahoo (ancien et nouveau format)."""
     c = n.get("content") if isinstance(n.get("content"), dict) else n
@@ -797,8 +834,8 @@ def titres_yahoo(code):
 def liens_recherche(nom, code):
     """Liens de recherche d'actualités sur les sites demandés (simples liens, rien n'est copié)."""
     def google(site):
-        return "https://www.google.com/search?tbm=nws&q=" + quote_plus(f"site:{site} {nom}")
-    return [("Yahoo Finance", "https://finance.yahoo.com/quote/" + quote(code) + "/news"),
+        return "https://www.google.com/search?tbm=nws&hl=fr&q=" + quote_plus(f"site:{site} {nom}")
+    return [("Yahoo Finance", "https://fr.finance.yahoo.com/quote/" + quote(code) + "/news"),
             ("Investing.com", google("investing.com")),
             ("Bourse Direct", google("boursedirect.fr"))]
 
@@ -853,22 +890,23 @@ def construire_rapport(donnees, zones, demo):
     def ligne_top(rang, l):
         code, zone, cours, perf, date = l
         nom = html.escape(NOMS.get(code, code))
-        lien = "https://finance.yahoo.com/quote/" + quote(code)
+        lien = "https://fr.finance.yahoo.com/quote/" + quote(code)
         signal = " ✔ signal complet" if any(x[0] == code for x in signaux) else ""
         return (f'<tr><td>{rang}</td><td><a href="{lien}" target="_blank" rel="noopener"><b>{nom}</b></a> '
                 f'<small>({html.escape(code)})</small></td><td>{zone}</td>'
                 f'<td class="n">{cours:.2f}</td><td class="n hausse">{perf:+.2f} %</td>'
-                f'<td>{date:%d/%m}</td><td><small>{signal}</small></td></tr>')
+                f'<td>{date:%d/%m}</td><td><small>{signal}</small></td><td>{boutons_prt(NOMS.get(code, code))}</td></tr>')
 
     bloc_top = ('<div class="tab"><table><tr><th>#</th><th>Action</th><th>Marché</th><th>Clôture</th>'
-                '<th>Hausse</th><th>Séance</th><th></th></tr>'
+                '<th>Hausse</th><th>Séance</th><th></th><th>ProRealTime</th></tr>'
                 + "".join(ligne_top(i, l) for i, l in enumerate(top, 1)) + '</table></div>') if top else \
         "<p>Classement indisponible.</p>"
 
     def carte_actus(code):
         nom = NOMS.get(code, code)
         items = "".join(
-            f'<li><a href="{html.escape(a["lien"], quote=True)}" target="_blank" rel="noopener">{html.escape(a["titre"])}</a> '
+            f'<li><a href="{html.escape(a["lien"], quote=True)}" target="_blank" rel="noopener" '
+            f'title="Titre d\'origine : {html.escape(a["titre"], quote=True)}">{html.escape(traduire(a["titre"]))}</a> '
             f'<small>{html.escape(str(a["source"]))}'
             f'{" · " + a["date"].astimezone(ZoneInfo("Europe/Paris")).strftime("%d/%m %H:%M") if a["date"] else ""}</small></li>'
             for a in actus[code][:NB_TITRES])
@@ -889,12 +927,13 @@ def construire_rapport(donnees, zones, demo):
         code, zone, cours, perf, date, a = x[:6]
         note = f"<br><em>Manque : {x[6]}</em>" if len(x) > 6 else ""
         nom = html.escape(NOMS.get(code, code))
-        lien = "https://finance.yahoo.com/quote/" + quote(code)
+        lien = "https://fr.finance.yahoo.com/quote/" + quote(code)
         return (f'<div class="carte"><a href="{lien}" target="_blank" rel="noopener"><b>{nom}</b></a> '
                 f'<small>({html.escape(code)})</small> · {zone}<br>'
                 f'Clôture {cours:.2f} ({date:%d/%m/%Y}) · 20 séances : {perf:+.1f} %{note}'
                 f'{graphique(a)}'
-                f'<a class="voir" href="{lien}" target="_blank" rel="noopener">Voir le cours détaillé ↗</a></div>')
+                f'<a class="voir" href="{lien}" target="_blank" rel="noopener">Voir le cours détaillé ↗</a><br>'
+                f'{boutons_prt(NOMS.get(code, code))}</div>')
 
     if passes:
         p = np.array(passes)
@@ -916,7 +955,8 @@ a{{color:#2f6fdb;text-decoration:none}}a:hover{{text-decoration:underline}}
 .demo{{background:#ffe3a3;padding:10px;font-weight:bold}}
 .tab{{overflow-x:auto;background:#fff;border:1px solid #dde1e7;border-radius:8px}}
 table{{border-collapse:collapse;width:100%}}th,td{{padding:8px 10px;text-align:left;border-bottom:1px solid #eef0f3;white-space:nowrap}}
-th{{font-size:13px;color:#5b6675}}.n{{text-align:right;font-variant-numeric:tabular-nums}}.hausse{{color:#1a9e5c;font-weight:600}}
+th{{font-size:13px;color:#5b6675}}td:last-child{{white-space:normal;min-width:150px}}.n{{text-align:right;font-variant-numeric:tabular-nums}}.hausse{{color:#1a9e5c;font-weight:600}}
+button.copier{{font:inherit;font-size:13px;margin-top:6px;padding:3px 8px;border:1px solid #c9d0da;border-radius:6px;background:#fff;cursor:pointer}}
 ul{{padding-left:18px;margin:8px 0}}li{{margin-bottom:6px}}</style></head><body>
 <h1>Scanner Heikin Ashi</h1>{alerte}
 <p>{len(donnees)} actions analysées sur {len(zones)} · généré le {dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y %H:%M} (heure de Paris)<br>
@@ -926,11 +966,15 @@ Bougies : Heikin Ashi · <span style="color:#e8890c">MM20</span> · <span style=
 <h2>Plus fortes hausses de la veille (top {NB_TOP})</h2>
 <p><small>Dernière séance terminée de chacune des {len(donnees)} actions analysées.</small></p>{bloc_top}
 <h2>Actualités des valeurs en vue</h2>
-<p><small>Titres Yahoo Finance des 72 dernières heures pour les plus fortes hausses et les signaux complets,
+<p><small>Titres Yahoo Finance des 72 dernières heures, traduits automatiquement en français (le titre d'origine s'affiche au survol), pour les plus fortes hausses et les signaux complets,
 classés par nombre d'articles. Liens de recherche vers Investing.com et Bourse Direct sous chaque action.</small></p>{bloc_actus}
 <h2>Test sur le passé</h2><p>{test}</p>
 <p><small>Outil d'aide à l'analyse, pas un conseil en investissement. Le passé ne préjuge pas de l'avenir.
-L'éligibilité au PEA est à vérifier auprès de votre courtier.</small></p></body></html>"""
+L'éligibilité au PEA est à vérifier auprès de votre courtier.</small></p>
+<script>document.addEventListener('click',function(e){{var b=e.target.closest('button.copier');if(!b)return;
+var n=b.dataset.nom;function ok(){{b.textContent='Copié ✓';setTimeout(function(){{b.textContent='Copier le nom'}},1500)}}
+if(navigator.clipboard){{navigator.clipboard.writeText(n).then(ok,function(){{window.prompt('Copiez le nom :',n)}})}}
+else{{window.prompt('Copiez le nom :',n)}}}});</script></body></html>"""
 
 
 def main():
