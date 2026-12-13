@@ -8,10 +8,8 @@ Résultat     : tableau_de_bord.html (à ouvrir dans un navigateur)
 """
 import sys
 import html
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote
 import datetime as dt
-import json
-import urllib.request
 from zoneinfo import ZoneInfo
 import webbrowser
 from pathlib import Path
@@ -25,11 +23,7 @@ FENETRE_CROISEMENT = 5   # croisement MM20/MM50 datant de 5 séances au plus
 HORIZON_TEST = 20        # test historique : performance 20 séances après le signal
 HISTORIQUE = "3y"
 NB_TOP = 10              # nombre d'actions dans le classement des plus fortes hausses de la veille
-NB_VALEURS_ACTUS = 12    # nombre d'actions dont on affiche les actualités
-NB_TITRES = 4            # titres affichés par action
-AGE_MAX_ACTU_H = 72      # on ne garde que les actualités des 72 dernières heures
-URL_PRT = "https://www.prorealtime.com/fr/web"             # adresse de votre ProRealTime Web (ex. https://...) ; vide = bouton masqué
-TRADUIRE_EN_FRANCAIS = True   # traduction automatique des titres d'actualités
+URL_PRT = "https://www.prorealtime.com/fr/web"   # lien du bouton ProRealTime ; vide = bouton masqué
 
 # Liste de départ (codes Yahoo Finance). Ajoutez ou retirez librement.
 ACTIONS = {
@@ -741,103 +735,17 @@ def graphique(a, n=60):
     bas = np.nanmin([d.l.min(), d.mm50.min()])
     haut = np.nanmax([d.h.max(), d.mm50.max()])
     y = lambda v: 150 - (v - bas) / ((haut - bas) or 1) * 140
-    s = ['<svg viewBox="0 0 360 160" width="100%">']
+    s = ['<svg viewBox="0 0 360 160" width="100%" role="img" aria-label="Bougies Heikin Ashi sur 60 séances avec MM20 et MM50">']
     for i, r in enumerate(d.itertuples()):
         x = i * 6 + 3
-        coul = "#1a9e5c" if r.c > r.o else "#d64545"
-        s.append(f'<line x1="{x}" x2="{x}" y1="{y(r.h):.1f}" y2="{y(r.l):.1f}" stroke="{coul}"/>')
-        s.append(f'<rect x="{x-2}" width="4" y="{y(max(r.o, r.c)):.1f}" '
-                 f'height="{max(abs(y(r.o)-y(r.c)), 1):.1f}" fill="{coul}"/>')
-    for col, coul in (("mm20", "#e8890c"), ("mm50", "#2f6fdb")):
+        cl = "up" if r.c > r.o else "dn"
+        s.append(f'<line class="{cl}" x1="{x}" x2="{x}" y1="{y(r.h):.1f}" y2="{y(r.l):.1f}"/>')
+        s.append(f'<rect class="{cl}" x="{x-2}" width="4" y="{y(max(r.o, r.c)):.1f}" '
+                 f'height="{max(abs(y(r.o)-y(r.c)), 1):.1f}"/>')
+    for col, cl in (("mm20", "m20"), ("mm50", "m50")):
         pts = " ".join(f"{i*6+3},{y(v):.1f}" for i, v in enumerate(d[col]) if not np.isnan(v))
-        s.append(f'<polyline points="{pts}" fill="none" stroke="{coul}" stroke-width="1.5"/>')
+        s.append(f'<polyline class="{cl}" points="{pts}"/>')
     return "".join(s) + "</svg>"
-
-
-_cache_traduction = {}
-_echecs_traduction = [0]
-
-
-def traduire(texte):
-    """Traduit un titre en français (service gratuit de Google Translate). Échec : titre d'origine."""
-    if not TRADUIRE_EN_FRANCAIS or _echecs_traduction[0] >= 3:
-        return texte
-    if texte in _cache_traduction:
-        return _cache_traduction[texte]
-    try:
-        url = ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=fr&dt=t&q="
-               + quote_plus(texte))
-        requete = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(requete, timeout=10) as r:
-            donnees = json.loads(r.read().decode("utf-8"))
-        fr = "".join(seg[0] for seg in donnees[0] if seg and seg[0]).strip()
-        _echecs_traduction[0] = 0
-    except Exception:
-        _echecs_traduction[0] += 1
-        return texte
-    _cache_traduction[texte] = fr or texte
-    return _cache_traduction[texte]
-
-
-def boutons_prt(nom):
-    """Bouton pour copier le nom (à coller dans la recherche de ProRealTime) et lien vers ProRealTime."""
-    lien = (f'<a class="voir" href="{html.escape(URL_PRT, quote=True)}" target="_blank" rel="noopener">'
-            f'Ouvrir ProRealTime ↗</a> ' if URL_PRT else "")
-    return (f'{lien}<button type="button" class="copier" data-nom="{html.escape(nom, quote=True)}">'
-            f'Copier le nom</button>')
-
-
-def lire_actu(n):
-    """Extrait titre, lien, source et date d'une actualité Yahoo (ancien et nouveau format)."""
-    c = n.get("content") if isinstance(n.get("content"), dict) else n
-    titre = c.get("title")
-    lien = None
-    for cle in ("canonicalUrl", "clickThroughUrl"):
-        if isinstance(c.get(cle), dict) and c[cle].get("url"):
-            lien = c[cle]["url"]
-            break
-    lien = lien or c.get("link")
-    fournisseur = c.get("provider")
-    source = fournisseur.get("displayName") if isinstance(fournisseur, dict) else c.get("publisher")
-    brut = c.get("pubDate") or c.get("providerPublishTime")
-    try:
-        if isinstance(brut, (int, float)):
-            date = dt.datetime.fromtimestamp(brut, tz=dt.timezone.utc)
-        else:
-            date = dt.datetime.fromisoformat(str(brut).replace("Z", "+00:00"))
-    except (TypeError, ValueError):
-        date = None
-    if not titre or not lien or not str(lien).startswith(("http://", "https://")):
-        return None
-    return {"titre": titre, "lien": lien, "source": source or "Yahoo Finance", "date": date}
-
-
-def titres_yahoo(code):
-    """Actualités Yahoo Finance récentes pour une action. En cas d'échec : liste vide."""
-    try:
-        import yfinance as yf
-        bruts = yf.Ticker(code).news or []
-    except Exception:
-        return []
-    limite = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=AGE_MAX_ACTU_H)
-    resultat = []
-    for n in bruts:
-        try:
-            a = lire_actu(n)
-        except Exception:
-            a = None
-        if a and (a["date"] is None or a["date"] >= limite):
-            resultat.append(a)
-    return resultat
-
-
-def liens_recherche(nom, code):
-    """Liens de recherche d'actualités sur les sites demandés (simples liens, rien n'est copié)."""
-    def google(site):
-        return "https://www.google.com/search?tbm=nws&hl=fr&q=" + quote_plus(f"site:{site} {nom}")
-    return [("Yahoo Finance", "https://fr.finance.yahoo.com/quote/" + quote(code) + "/news"),
-            ("Investing.com", google("investing.com")),
-            ("Bourse Direct", google("boursedirect.fr"))]
 
 
 def classement_hausses(donnees, zones):
@@ -853,6 +761,82 @@ def classement_hausses(donnees, zones):
     recent = max(l[4] for l in lignes) - dt.timedelta(days=3)    # écarte les valeurs sans cotation récente
     lignes = [l for l in lignes if l[4] >= recent]
     return sorted(lignes, key=lambda l: -l[3])[:NB_TOP]
+
+
+def ticker_prt(code):
+    """Ticker à coller dans la recherche de ProRealTime (le suffixe .PA de Yahoo est retiré)."""
+    return code.removesuffix(".PA")
+
+
+CSS = """
+:root{--bg:#f3f5f8;--surface:#fff;--line:#e1e6ec;--text:#141c26;--muted:#5b6978;--accent:#1d5bd6;
+--up:#0f8a5f;--down:#c8382b;--warn:#a85f00;--chip:#e9eef5;--shadow:0 1px 2px rgba(20,28,38,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1319;--surface:#161d26;--line:#26313d;--text:#e7ecf2;
+--muted:#92a0b2;--accent:#79a8ff;--up:#35c48f;--down:#f0705f;--warn:#f0b04a;--chip:#1f2935;--shadow:none}}
+*{box-sizing:border-box}html{color-scheme:light dark;scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.top{padding-top:env(safe-area-inset-top)}.top .wrap{padding-top:14px;padding-bottom:4px}
+.titre{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+h1{font-size:20px;margin:0;letter-spacing:-.01em}.maj{color:var(--muted);font-size:13px}
+.outils{margin-top:10px}
+#q{width:100%;min-width:0;font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text)}
+#q:focus-visible,.btn:focus-visible,.nav a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.barre{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);padding-top:max(8px,env(safe-area-inset-top));padding-bottom:8px}
+.nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.nav a{white-space:nowrap;padding:6px 12px;border-radius:999px;background:var(--chip);color:var(--text);font-size:14px}
+.nav a b{font-variant-numeric:tabular-nums}.nav a:hover{text-decoration:none;background:var(--line)}
+main{padding-top:6px;padding-bottom:40px}
+section{margin-top:26px}h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.cnt{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--muted)}
+.aide{color:var(--muted);font-size:13px;margin:0 0 12px}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.carte{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:var(--shadow);min-width:0}
+.entete{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.nom{font-weight:650;font-size:16px;color:var(--text)}.nom:hover{color:var(--accent)}
+.tick{font:600 12px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted);margin-left:6px}
+.badge{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--muted);white-space:nowrap}
+.badge.sig{background:color-mix(in srgb,var(--up) 16%,transparent);color:var(--up)}
+.prix{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:8px 0 2px}
+.prix b{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.pill{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--up)}.pill.neg{color:var(--down)}
+.date{color:var(--muted);font-size:12px}.manque{margin:6px 0 0;font-size:13px;color:var(--warn)}
+svg{display:block;margin:8px 0 10px}.up{stroke:var(--up);fill:var(--up)}.dn{stroke:var(--down);fill:var(--down)}
+.m20,.m50{fill:none;stroke-width:1.6}.m20{stroke:#e8890c}.m50{stroke:#3b82f6}
+.actions{display:flex;flex-wrap:wrap;gap:6px}
+.btn{font:inherit;font-size:13px;font-weight:550;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);cursor:pointer;min-height:34px;display:inline-flex;align-items:center}
+.btn:hover{background:var(--chip);text-decoration:none}.btn.prt{color:var(--accent)}
+.liste{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.ligne{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
+.ligne:first-child{border-top:0}.rang{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600}
+.ligne .id{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.nums{text-align:right;font-variant-numeric:tabular-nums}.nums b{display:block}.ligne .actions{grid-column:1 / -1}
+@media (min-width:760px){.ligne{grid-template-columns:30px minmax(0,1fr) 120px auto}.ligne .actions{grid-column:auto}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.stat span{color:var(--muted);font-size:13px}
+.vide{background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:18px;color:var(--muted)}
+.demo{background:color-mix(in srgb,var(--warn) 22%,transparent);color:var(--text);padding:10px 14px;border-radius:10px;font-weight:600;margin:12px 0 0}
+footer{color:var(--muted);font-size:12px;padding:10px 0 40px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+"""
+
+JS = """
+document.addEventListener('click',function(e){
+  var b=e.target.closest('button.copier');if(!b)return;
+  var t=b.dataset.ticker,txt=b.textContent;
+  function ok(){b.textContent='Copié ✓';setTimeout(function(){b.textContent=txt},1500)}
+  if(navigator.clipboard){navigator.clipboard.writeText(t).then(ok,function(){window.prompt('Copiez le ticker :',t)})}
+  else{window.prompt('Copiez le ticker :',t)}
+});
+var q=document.getElementById('q');
+q.addEventListener('input',function(){
+  var v=q.value.trim().toLowerCase();
+  document.querySelectorAll('[data-s]').forEach(function(el){el.hidden=v&&el.dataset.s.indexOf(v)<0});
+});
+"""
 
 
 def construire_rapport(donnees, zones, demo):
@@ -874,107 +858,88 @@ def construire_rapport(donnees, zones, demo):
 
     signaux.sort(key=lambda x: -x[3])
     surveiller.sort(key=lambda x: -x[3])
-
     top = classement_hausses(donnees, zones)
-    codes_actus = list(dict.fromkeys([l[0] for l in top] + [x[0] for x in signaux]))
-    actus = {}
-    if not demo:
-        for code in codes_actus:
-            titres = titres_yahoo(code)
-            if titres:
-                actus[code] = sorted(titres, key=lambda a: a["date"] or dt.datetime.min.replace(tzinfo=dt.timezone.utc),
-                                     reverse=True)
-    # les actions qui font le plus parler en premier
-    classees = sorted(actus, key=lambda c: -len(actus[c]))[:NB_VALEURS_ACTUS]
+    codes_signal = {x[0] for x in signaux}
+
+    def recherche(code):
+        return html.escape(f"{NOMS.get(code, code)} {code} {ticker_prt(code)}".lower(), quote=True)
+
+    def actions(code):
+        nom = html.escape(NOMS.get(code, code))
+        yahoo = "https://fr.finance.yahoo.com/quote/" + quote(code)
+        prt = (f'<a class="btn prt" href="{html.escape(URL_PRT, quote=True)}" target="_blank" '
+               f'rel="noopener">ProRealTime ↗</a>' if URL_PRT else "")
+        return (f'<div class="actions"><a class="btn" href="{yahoo}" target="_blank" rel="noopener" '
+                f'aria-label="Cours détaillé de {nom}">Cours ↗</a>{prt}'
+                f'<button type="button" class="btn copier" data-ticker="{html.escape(ticker_prt(code), quote=True)}" '
+                f'title="Copie {html.escape(ticker_prt(code))} à coller dans la recherche ProRealTime">'
+                f'Copier le ticker</button></div>')
+
+    def pill(perf, suffixe=""):
+        return f'<span class="pill{" neg" if perf < 0 else ""}">{perf:+.1f} %{suffixe}</span>'
+
+    def carte(x):
+        code, zone, cours, perf, date, a = x[:6]
+        nom = html.escape(NOMS.get(code, code))
+        manque = f'<p class="manque">À confirmer : {x[6]}</p>' if len(x) > 6 else ""
+        return (f'<article class="carte" data-s="{recherche(code)}"><div class="entete"><div>'
+                f'<a class="nom" href="https://fr.finance.yahoo.com/quote/{quote(code)}" target="_blank" rel="noopener">{nom}</a>'
+                f'<span class="tick">{html.escape(ticker_prt(code))}</span></div><span class="badge">{zone}</span></div>'
+                f'<div class="prix"><b>{cours:.2f}</b>{pill(perf, " sur 20 séances")}</div>'
+                f'<div class="date">Clôture du {date:%d/%m/%Y}</div>{manque}'
+                f'{graphique(a)}{actions(code)}</article>')
 
     def ligne_top(rang, l):
         code, zone, cours, perf, date = l
         nom = html.escape(NOMS.get(code, code))
-        lien = "https://fr.finance.yahoo.com/quote/" + quote(code)
-        signal = " ✔ signal complet" if any(x[0] == code for x in signaux) else ""
-        return (f'<tr><td>{rang}</td><td><a href="{lien}" target="_blank" rel="noopener"><b>{nom}</b></a> '
-                f'<small>({html.escape(code)})</small></td><td>{zone}</td>'
-                f'<td class="n">{cours:.2f}</td><td class="n hausse">{perf:+.2f} %</td>'
-                f'<td>{date:%d/%m}</td><td><small>{signal}</small></td><td>{boutons_prt(NOMS.get(code, code))}</td></tr>')
+        signal = '<span class="badge sig">Signal complet</span>' if code in codes_signal else ""
+        return (f'<li class="ligne" data-s="{recherche(code)}"><span class="rang">{rang}</span>'
+                f'<div class="id"><a class="nom" href="https://fr.finance.yahoo.com/quote/{quote(code)}" target="_blank" '
+                f'rel="noopener">{nom}</a><span class="tick">{html.escape(ticker_prt(code))}</span>'
+                f'<span class="badge">{zone}</span>{signal}</div>'
+                f'<div class="nums"><b>{cours:.2f}</b>{pill(perf)}</div>{actions(code)}</li>')
 
-    bloc_top = ('<div class="tab"><table><tr><th>#</th><th>Action</th><th>Marché</th><th>Clôture</th>'
-                '<th>Hausse</th><th>Séance</th><th></th><th>ProRealTime</th></tr>'
-                + "".join(ligne_top(i, l) for i, l in enumerate(top, 1)) + '</table></div>') if top else \
-        "<p>Classement indisponible.</p>"
-
-    def carte_actus(code):
-        nom = NOMS.get(code, code)
-        items = "".join(
-            f'<li><a href="{html.escape(a["lien"], quote=True)}" target="_blank" rel="noopener" '
-            f'title="Titre d\'origine : {html.escape(a["titre"], quote=True)}">{html.escape(traduire(a["titre"]))}</a> '
-            f'<small>{html.escape(str(a["source"]))}'
-            f'{" · " + a["date"].astimezone(ZoneInfo("Europe/Paris")).strftime("%d/%m %H:%M") if a["date"] else ""}</small></li>'
-            for a in actus[code][:NB_TITRES])
-        liens = " · ".join(f'<a href="{html.escape(u, quote=True)}" target="_blank" rel="noopener">{s}</a>'
-                           for s, u in liens_recherche(nom, code))
-        return (f'<div class="carte"><b>{html.escape(nom)}</b> <small>({html.escape(code)}) · '
-                f'{len(actus[code])} article(s)</small><ul>{items}</ul>'
-                f'<small>Plus d\'actualités : {liens}</small></div>')
-
-    if demo:
-        bloc_actus = "<p>Actualités indisponibles en mode démo.</p>"
-    elif classees:
-        bloc_actus = '<div class="g">' + "".join(carte_actus(c) for c in classees) + "</div>"
-    else:
-        bloc_actus = "<p>Aucune actualité récente trouvée sur Yahoo Finance pour ces actions.</p>"
-
-    def carte(x):
-        code, zone, cours, perf, date, a = x[:6]
-        note = f"<br><em>Manque : {x[6]}</em>" if len(x) > 6 else ""
-        nom = html.escape(NOMS.get(code, code))
-        lien = "https://fr.finance.yahoo.com/quote/" + quote(code)
-        return (f'<div class="carte"><a href="{lien}" target="_blank" rel="noopener"><b>{nom}</b></a> '
-                f'<small>({html.escape(code)})</small> · {zone}<br>'
-                f'Clôture {cours:.2f} ({date:%d/%m/%Y}) · 20 séances : {perf:+.1f} %{note}'
-                f'{graphique(a)}'
-                f'<a class="voir" href="{lien}" target="_blank" rel="noopener">Voir le cours détaillé ↗</a><br>'
-                f'{boutons_prt(NOMS.get(code, code))}</div>')
+    def bloc_cartes(liste, vide):
+        return ('<div class="grille">' + "".join(map(carte, liste)) + '</div>') if liste else f'<div class="vide">{vide}</div>'
 
     if passes:
         p = np.array(passes)
-        test = (f"{len(p)} signaux passés. Après {HORIZON_TEST} séances : {np.mean(p > 0):.0%} "
-                f"en hausse, performance moyenne {p.mean():+.2%}, médiane {np.median(p):+.2%}, "
-                f"pire cas {p.min():+.1%} (hors frais).")
+        stats = "".join(f'<div class="stat"><b>{v}</b><span>{l}</span></div>' for v, l in (
+            (len(p), "signaux passés"), (f"{np.mean(p > 0):.0%}", f"en hausse après {HORIZON_TEST} séances"),
+            (f"{p.mean():+.2%}", "performance moyenne"), (f"{np.median(p):+.2%}", "médiane"),
+            (f"{p.min():+.1%}", "pire cas")))
+        test = f'<div class="stats">{stats}</div><p class="aide" style="margin-top:10px">Achat à la clôture suivant le signal, revente {HORIZON_TEST} séances plus tard, hors frais.</p>'
     else:
-        test = "Aucun signal passé exploitable."
+        test = '<div class="vide">Aucun signal passé exploitable.</div>'
 
-    alerte = '<p class="demo">MODE DÉMO : cours FICTIFS, ne pas utiliser pour investir.</p>' if demo else ""
-    vide = "<p>Aucune action aujourd'hui.</p>"
+    alerte = '<div class="demo">MODE DÉMO : cours FICTIFS, ne pas utiliser pour investir.</div>' if demo else ""
+    maj = dt.datetime.now(ZoneInfo("Europe/Paris"))
+    bloc_top = (f'<ol class="liste" style="margin:0;padding:0">' + "".join(ligne_top(i, l) for i, l in enumerate(top, 1)) + '</ol>') \
+        if top else '<div class="vide">Classement indisponible.</div>'
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Scanner Heikin Ashi</title>
-<style>body{{font-family:system-ui,sans-serif;margin:16px;background:#f6f7f9;color:#1c2430}}
-.g{{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}}
-.carte{{background:#fff;border:1px solid #dde1e7;border-radius:8px;padding:12px}}
-a{{color:#2f6fdb;text-decoration:none}}a:hover{{text-decoration:underline}}
-.voir{{display:inline-block;margin-top:6px;font-size:14px}}
-.demo{{background:#ffe3a3;padding:10px;font-weight:bold}}
-.tab{{overflow-x:auto;background:#fff;border:1px solid #dde1e7;border-radius:8px}}
-table{{border-collapse:collapse;width:100%}}th,td{{padding:8px 10px;text-align:left;border-bottom:1px solid #eef0f3;white-space:nowrap}}
-th{{font-size:13px;color:#5b6675}}td:last-child{{white-space:normal;min-width:150px}}.n{{text-align:right;font-variant-numeric:tabular-nums}}.hausse{{color:#1a9e5c;font-weight:600}}
-button.copier{{font:inherit;font-size:13px;margin-top:6px;padding:3px 8px;border:1px solid #c9d0da;border-radius:6px;background:#fff;cursor:pointer}}
-ul{{padding-left:18px;margin:8px 0}}li{{margin-bottom:6px}}</style></head><body>
-<h1>Scanner Heikin Ashi</h1>{alerte}
-<p>{len(donnees)} actions analysées sur {len(zones)} · généré le {dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y %H:%M} (heure de Paris)<br>
-Bougies : Heikin Ashi · <span style="color:#e8890c">MM20</span> · <span style="color:#2f6fdb">MM50</span></p>
-<h2>Signaux complets ({len(signaux)})</h2><div class="g">{"".join(map(carte, signaux)) or vide}</div>
-<h2>À surveiller ({len(surveiller)})</h2><div class="g">{"".join(map(carte, surveiller)) or vide}</div>
-<h2>Plus fortes hausses de la veille (top {NB_TOP})</h2>
-<p><small>Dernière séance terminée de chacune des {len(donnees)} actions analysées.</small></p>{bloc_top}
-<h2>Actualités des valeurs en vue</h2>
-<p><small>Titres Yahoo Finance des 72 dernières heures, traduits automatiquement en français (le titre d'origine s'affiche au survol), pour les plus fortes hausses et les signaux complets,
-classés par nombre d'articles. Liens de recherche vers Investing.com et Bourse Direct sous chaque action.</small></p>{bloc_actus}
-<h2>Test sur le passé</h2><p>{test}</p>
-<p><small>Outil d'aide à l'analyse, pas un conseil en investissement. Le passé ne préjuge pas de l'avenir.
-L'éligibilité au PEA est à vérifier auprès de votre courtier.</small></p>
-<script>document.addEventListener('click',function(e){{var b=e.target.closest('button.copier');if(!b)return;
-var n=b.dataset.nom;function ok(){{b.textContent='Copié ✓';setTimeout(function(){{b.textContent='Copier le nom'}},1500)}}
-if(navigator.clipboard){{navigator.clipboard.writeText(n).then(ok,function(){{window.prompt('Copiez le nom :',n)}})}}
-else{{window.prompt('Copiez le nom :',n)}}}});</script></body></html>"""
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark"><title>Scanner Heikin Ashi</title><style>{CSS}</style></head><body>
+<header class="top"><div class="wrap">
+<div class="titre"><h1>Scanner Heikin Ashi</h1>
+<span class="maj">{len(donnees)} actions analysées · mis à jour le {maj:%d/%m/%Y à %H:%M} (Paris)</span></div>
+<div class="outils"><input id="q" type="search" placeholder="Filtrer les actions affichées (nom ou ticker)" aria-label="Filtrer les actions affichées"></div></div></header>
+<div class="barre"><div class="wrap"><nav class="nav" aria-label="Sections"><a href="#signaux">Signaux <b>{len(signaux)}</b></a>
+<a href="#surveiller">À surveiller <b>{len(surveiller)}</b></a><a href="#hausses">Hausses de la veille</a>
+<a href="#test">Test passé</a></nav></div></div>
+<main class="wrap">{alerte}
+<section id="signaux"><h2>Signaux complets <span class="cnt">{len(signaux)}</span></h2>
+<p class="aide">Doji, puis deux bougies Heikin Ashi vertes, MM20 passée au-dessus de la MM50, tendance haussière.
+Graphiques : <span style="color:#e8890c">■</span> MM20 · <span style="color:#3b82f6">■</span> MM50.</p>
+{bloc_cartes(signaux, "Aucune action ne remplit tous les critères aujourd'hui.")}</section>
+<section id="surveiller"><h2>À surveiller <span class="cnt">{len(surveiller)}</span></h2>
+<p class="aide">En tendance haussière, mais il manque une condition.</p>
+{bloc_cartes(surveiller, "Rien à surveiller aujourd'hui.")}</section>
+<section id="hausses"><h2>Plus fortes hausses de la veille <span class="cnt">top {NB_TOP}</span></h2>
+<p class="aide">Dernière séance terminée de chacune des {len(donnees)} actions analysées.</p>{bloc_top}</section>
+<section id="test"><h2>Test sur le passé</h2>{test}</section>
+</main><footer class="wrap">Outil d'aide à l'analyse, pas un conseil en investissement. Le passé ne préjuge pas de l'avenir.
+L'éligibilité au PEA est à vérifier auprès de votre courtier.</footer>
+<script>{JS}</script></body></html>"""
 
 
 def main():
