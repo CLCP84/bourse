@@ -8,6 +8,7 @@ Résultat     : tableau_de_bord.html (à ouvrir dans un navigateur)
 """
 import sys
 import html
+from urllib.parse import quote
 import datetime as dt
 import webbrowser
 from pathlib import Path
@@ -26,6 +27,57 @@ ACTIONS = {
     "France": "AC.PA AI.PA AIR.PA CS.PA BNP.PA EN.PA BVI.PA CAP.PA CA.PA ACA.PA BN.PA DSY.PA FGR.PA ENGI.PA EL.PA ERF.PA ENX.PA RMS.PA KER.PA LR.PA OR.PA MC.PA ML.PA ORA.PA RI.PA PUB.PA RNO.PA SAF.PA SGO.PA SAN.PA SU.PA GLE.PA STLAP.PA STMPA.PA HO.PA TTE.PA URW.PA VIE.PA DG.PA MT.AS",
     "Europe": "ADS.DE ALV.DE BAS.DE BAYN.DE BEI.DE BMW.DE CBK.DE DBK.DE DB1.DE DHL.DE DTE.DE EOAN.DE FRE.DE HEI.DE HEN3.DE IFX.DE MBG.DE MRK.DE MTX.DE MUV2.DE RWE.DE SAP.DE SIE.DE ENR.DE SHL.DE VOW3.DE RHM.DE ASML.AS INGA.AS ADYEN.AS PHIA.AS AD.AS PRX.AS WKL.AS HEIA.AS ITX.MC SAN.MC IBE.MC BBVA.MC TEF.MC ENEL.MI ISP.MI RACE.MI UCG.MI ENI.MI ABI.BR NESN.SW NOVN.SW ROG.SW UBSG.SW ZURN.SW ABBN.SW CFR.SW NOVO-B.CO AZN.L SHEL.L HSBA.L ULVR.L BP.L GSK.L RIO.L DGE.L BATS.L REL.L LSEG.L RR.L BA.L",
     "USA": "AAPL MSFT NVDA AMZN GOOGL META TSLA AVGO AMD NFLX JPM V MA UNH LLY XOM COST WMT HD PG KO PEP CRM ORCL ADBE QCOM CAT BA DIS PLTR ABBV ABT ACN AMAT AMGN AMT AXP BAC BKNG BLK BMY BRK-B C CL CMCSA COF COP CSCO CVS CVX DE DHR DUK EMR FDX GD GE GILD GM GS HON IBM INTC INTU ISRG JNJ LIN LMT LOW LRCX MCD MDLZ MDT MET MMM MO MRK MS MU NEE NKE NOW PFE PM PYPL RTX SBUX SCHW SO SPG T TGT TMO TMUS TXN UBER UNP UPS USB VZ WFC",
+}
+# Noms affichés dans le tableau de bord (si un code manque, le code lui-même est affiché)
+NOMS = {
+    "AC.PA": "Accor", "AI.PA": "Air Liquide", "AIR.PA": "Airbus", "CS.PA": "AXA", "BNP.PA": "BNP Paribas",
+    "EN.PA": "Bouygues", "BVI.PA": "Bureau Veritas", "CAP.PA": "Capgemini", "CA.PA": "Carrefour",
+    "ACA.PA": "Crédit Agricole", "BN.PA": "Danone", "DSY.PA": "Dassault Systèmes", "FGR.PA": "Eiffage",
+    "ENGI.PA": "Engie", "EL.PA": "EssilorLuxottica", "ERF.PA": "Eurofins Scientific", "ENX.PA": "Euronext",
+    "RMS.PA": "Hermès", "KER.PA": "Kering", "LR.PA": "Legrand", "OR.PA": "L'Oréal", "MC.PA": "LVMH",
+    "ML.PA": "Michelin", "ORA.PA": "Orange", "RI.PA": "Pernod Ricard", "PUB.PA": "Publicis", "RNO.PA": "Renault",
+    "SAF.PA": "Safran", "SGO.PA": "Saint-Gobain", "SAN.PA": "Sanofi", "SU.PA": "Schneider Electric",
+    "GLE.PA": "Société Générale", "STLAP.PA": "Stellantis", "STMPA.PA": "STMicroelectronics", "HO.PA": "Thales",
+    "TTE.PA": "TotalEnergies", "URW.PA": "Unibail-Rodamco-Westfield", "VIE.PA": "Veolia", "DG.PA": "Vinci",
+    "MT.AS": "ArcelorMittal",
+    "ADS.DE": "Adidas", "ALV.DE": "Allianz", "BAS.DE": "BASF", "BAYN.DE": "Bayer", "BEI.DE": "Beiersdorf",
+    "BMW.DE": "BMW", "CBK.DE": "Commerzbank", "DBK.DE": "Deutsche Bank", "DB1.DE": "Deutsche Börse",
+    "DHL.DE": "DHL Group", "DTE.DE": "Deutsche Telekom", "EOAN.DE": "E.ON", "FRE.DE": "Fresenius",
+    "HEI.DE": "Heidelberg Materials", "HEN3.DE": "Henkel", "IFX.DE": "Infineon", "MBG.DE": "Mercedes-Benz",
+    "MRK.DE": "Merck KGaA", "MTX.DE": "MTU Aero Engines", "MUV2.DE": "Munich Re", "RWE.DE": "RWE",
+    "SAP.DE": "SAP", "SIE.DE": "Siemens", "ENR.DE": "Siemens Energy", "SHL.DE": "Siemens Healthineers",
+    "VOW3.DE": "Volkswagen", "RHM.DE": "Rheinmetall",
+    "ASML.AS": "ASML", "INGA.AS": "ING", "ADYEN.AS": "Adyen", "PHIA.AS": "Philips", "AD.AS": "Ahold Delhaize",
+    "PRX.AS": "Prosus", "WKL.AS": "Wolters Kluwer", "HEIA.AS": "Heineken", "ITX.MC": "Inditex",
+    "SAN.MC": "Banco Santander", "IBE.MC": "Iberdrola", "BBVA.MC": "BBVA", "TEF.MC": "Telefónica",
+    "ENEL.MI": "Enel", "ISP.MI": "Intesa Sanpaolo", "RACE.MI": "Ferrari", "UCG.MI": "UniCredit", "ENI.MI": "Eni",
+    "ABI.BR": "AB InBev", "NESN.SW": "Nestlé", "NOVN.SW": "Novartis", "ROG.SW": "Roche", "UBSG.SW": "UBS",
+    "ZURN.SW": "Zurich Insurance", "ABBN.SW": "ABB", "CFR.SW": "Richemont", "NOVO-B.CO": "Novo Nordisk",
+    "AZN.L": "AstraZeneca", "SHEL.L": "Shell", "HSBA.L": "HSBC", "ULVR.L": "Unilever", "BP.L": "BP",
+    "GSK.L": "GSK", "RIO.L": "Rio Tinto", "DGE.L": "Diageo", "BATS.L": "British American Tobacco",
+    "REL.L": "RELX", "LSEG.L": "London Stock Exchange Group", "RR.L": "Rolls-Royce", "BA.L": "BAE Systems",
+    "AAPL": "Apple", "MSFT": "Microsoft", "NVDA": "Nvidia", "AMZN": "Amazon", "GOOGL": "Alphabet (Google)",
+    "META": "Meta Platforms", "TSLA": "Tesla", "AVGO": "Broadcom", "AMD": "AMD", "NFLX": "Netflix",
+    "JPM": "JPMorgan Chase", "V": "Visa", "MA": "Mastercard", "UNH": "UnitedHealth", "LLY": "Eli Lilly",
+    "XOM": "Exxon Mobil", "COST": "Costco", "WMT": "Walmart", "HD": "Home Depot", "PG": "Procter & Gamble",
+    "KO": "Coca-Cola", "PEP": "PepsiCo", "CRM": "Salesforce", "ORCL": "Oracle", "ADBE": "Adobe",
+    "QCOM": "Qualcomm", "CAT": "Caterpillar", "BA": "Boeing", "DIS": "Disney", "PLTR": "Palantir",
+    "ABBV": "AbbVie", "ABT": "Abbott", "ACN": "Accenture", "AMAT": "Applied Materials", "AMGN": "Amgen",
+    "AMT": "American Tower", "AXP": "American Express", "BAC": "Bank of America", "BKNG": "Booking Holdings",
+    "BLK": "BlackRock", "BMY": "Bristol-Myers Squibb", "BRK-B": "Berkshire Hathaway", "C": "Citigroup",
+    "CL": "Colgate-Palmolive", "CMCSA": "Comcast", "COF": "Capital One", "COP": "ConocoPhillips",
+    "CSCO": "Cisco", "CVS": "CVS Health", "CVX": "Chevron", "DE": "Deere & Company", "DHR": "Danaher",
+    "DUK": "Duke Energy", "EMR": "Emerson Electric", "FDX": "FedEx", "GD": "General Dynamics",
+    "GE": "GE Aerospace", "GILD": "Gilead Sciences", "GM": "General Motors", "GS": "Goldman Sachs",
+    "HON": "Honeywell", "IBM": "IBM", "INTC": "Intel", "INTU": "Intuit", "ISRG": "Intuitive Surgical",
+    "JNJ": "Johnson & Johnson", "LIN": "Linde", "LMT": "Lockheed Martin", "LOW": "Lowe's",
+    "LRCX": "Lam Research", "MCD": "McDonald's", "MDLZ": "Mondelez", "MDT": "Medtronic", "MET": "MetLife",
+    "MMM": "3M", "MO": "Altria", "MRK": "Merck & Co.", "MS": "Morgan Stanley", "MU": "Micron",
+    "NEE": "NextEra Energy", "NKE": "Nike", "NOW": "ServiceNow", "PFE": "Pfizer", "PM": "Philip Morris",
+    "PYPL": "PayPal", "RTX": "RTX (Raytheon)", "SBUX": "Starbucks", "SCHW": "Charles Schwab",
+    "SO": "Southern Company", "SPG": "Simon Property", "T": "AT&T", "TGT": "Target", "TMO": "Thermo Fisher",
+    "TMUS": "T-Mobile US", "TXN": "Texas Instruments", "UBER": "Uber", "UNP": "Union Pacific", "UPS": "UPS",
+    "USB": "U.S. Bancorp", "VZ": "Verizon", "WFC": "Wells Fargo",
 }
 # --------------------------------------------------------
 
@@ -141,9 +193,13 @@ def construire_rapport(donnees, zones, demo):
     def carte(x):
         code, zone, cours, perf, date, a = x[:6]
         note = f"<br><em>Manque : {x[6]}</em>" if len(x) > 6 else ""
-        return (f'<div class="carte"><b>{html.escape(code)}</b> · {zone}<br>'
+        nom = html.escape(NOMS.get(code, code))
+        lien = "https://finance.yahoo.com/quote/" + quote(code)
+        return (f'<div class="carte"><a href="{lien}" target="_blank" rel="noopener"><b>{nom}</b></a> '
+                f'<small>({html.escape(code)})</small> · {zone}<br>'
                 f'Clôture {cours:.2f} ({date:%d/%m/%Y}) · 20 séances : {perf:+.1f} %{note}'
-                f'{graphique(a)}</div>')
+                f'{graphique(a)}'
+                f'<a class="voir" href="{lien}" target="_blank" rel="noopener">Voir le cours détaillé ↗</a></div>')
 
     if passes:
         p = np.array(passes)
@@ -160,6 +216,8 @@ def construire_rapport(donnees, zones, demo):
 <style>body{{font-family:system-ui,sans-serif;margin:16px;background:#f6f7f9;color:#1c2430}}
 .g{{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}}
 .carte{{background:#fff;border:1px solid #dde1e7;border-radius:8px;padding:12px}}
+a{{color:#2f6fdb;text-decoration:none}}a:hover{{text-decoration:underline}}
+.voir{{display:inline-block;margin-top:6px;font-size:14px}}
 .demo{{background:#ffe3a3;padding:10px;font-weight:bold}}</style></head><body>
 <h1>Scanner Heikin Ashi</h1>{alerte}
 <p>{len(donnees)} actions analysées sur {len(zones)} · généré le {dt.datetime.now():%d/%m/%Y %H:%M}<br>
