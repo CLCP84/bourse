@@ -8,8 +8,9 @@ Résultat     : tableau_de_bord.html (à ouvrir dans un navigateur)
 """
 import sys
 import html
-from urllib.parse import quote
+from urllib.parse import quote, quote_plus
 import datetime as dt
+from zoneinfo import ZoneInfo
 import webbrowser
 from pathlib import Path
 
@@ -21,6 +22,10 @@ SEUIL_DOJI = 0.10        # corps HA <= 10 % de l'amplitude de la bougie
 FENETRE_CROISEMENT = 5   # croisement MM20/MM50 datant de 5 séances au plus
 HORIZON_TEST = 20        # test historique : performance 20 séances après le signal
 HISTORIQUE = "3y"
+NB_TOP = 10              # nombre d'actions dans le classement des plus fortes hausses de la veille
+NB_VALEURS_ACTUS = 12    # nombre d'actions dont on affiche les actualités
+NB_TITRES = 4            # titres affichés par action
+AGE_MAX_ACTU_H = 72      # on ne garde que les actualités des 72 dernières heures
 
 # Liste de départ (codes Yahoo Finance). Ajoutez ou retirez librement.
 ACTIONS = {
@@ -745,6 +750,74 @@ def graphique(a, n=60):
     return "".join(s) + "</svg>"
 
 
+def lire_actu(n):
+    """Extrait titre, lien, source et date d'une actualité Yahoo (ancien et nouveau format)."""
+    c = n.get("content") if isinstance(n.get("content"), dict) else n
+    titre = c.get("title")
+    lien = None
+    for cle in ("canonicalUrl", "clickThroughUrl"):
+        if isinstance(c.get(cle), dict) and c[cle].get("url"):
+            lien = c[cle]["url"]
+            break
+    lien = lien or c.get("link")
+    fournisseur = c.get("provider")
+    source = fournisseur.get("displayName") if isinstance(fournisseur, dict) else c.get("publisher")
+    brut = c.get("pubDate") or c.get("providerPublishTime")
+    try:
+        if isinstance(brut, (int, float)):
+            date = dt.datetime.fromtimestamp(brut, tz=dt.timezone.utc)
+        else:
+            date = dt.datetime.fromisoformat(str(brut).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        date = None
+    if not titre or not lien or not str(lien).startswith(("http://", "https://")):
+        return None
+    return {"titre": titre, "lien": lien, "source": source or "Yahoo Finance", "date": date}
+
+
+def titres_yahoo(code):
+    """Actualités Yahoo Finance récentes pour une action. En cas d'échec : liste vide."""
+    try:
+        import yfinance as yf
+        bruts = yf.Ticker(code).news or []
+    except Exception:
+        return []
+    limite = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=AGE_MAX_ACTU_H)
+    resultat = []
+    for n in bruts:
+        try:
+            a = lire_actu(n)
+        except Exception:
+            a = None
+        if a and (a["date"] is None or a["date"] >= limite):
+            resultat.append(a)
+    return resultat
+
+
+def liens_recherche(nom, code):
+    """Liens de recherche d'actualités sur les sites demandés (simples liens, rien n'est copié)."""
+    def google(site):
+        return "https://www.google.com/search?tbm=nws&q=" + quote_plus(f"site:{site} {nom}")
+    return [("Yahoo Finance", "https://finance.yahoo.com/quote/" + quote(code) + "/news"),
+            ("Investing.com", google("investing.com")),
+            ("Bourse Direct", google("boursedirect.fr"))]
+
+
+def classement_hausses(donnees, zones):
+    """Plus fortes hausses de la dernière séance terminée (la « veille »), toutes actions confondues."""
+    lignes = []
+    for code, df in donnees.items():
+        if len(df) < 2 or df.Close.iloc[-2] <= 0:
+            continue
+        lignes.append((code, zones[code], df.Close.iloc[-1], (df.Close.iloc[-1] / df.Close.iloc[-2] - 1) * 100,
+                       df.index[-1].date()))
+    if not lignes:
+        return []
+    recent = max(l[4] for l in lignes) - dt.timedelta(days=3)    # écarte les valeurs sans cotation récente
+    lignes = [l for l in lignes if l[4] >= recent]
+    return sorted(lignes, key=lambda l: -l[3])[:NB_TOP]
+
+
 def construire_rapport(donnees, zones, demo):
     signaux, surveiller, passes = [], [], []
     for code, df in donnees.items():
@@ -764,6 +837,53 @@ def construire_rapport(donnees, zones, demo):
 
     signaux.sort(key=lambda x: -x[3])
     surveiller.sort(key=lambda x: -x[3])
+
+    top = classement_hausses(donnees, zones)
+    codes_actus = list(dict.fromkeys([l[0] for l in top] + [x[0] for x in signaux]))
+    actus = {}
+    if not demo:
+        for code in codes_actus:
+            titres = titres_yahoo(code)
+            if titres:
+                actus[code] = sorted(titres, key=lambda a: a["date"] or dt.datetime.min.replace(tzinfo=dt.timezone.utc),
+                                     reverse=True)
+    # les actions qui font le plus parler en premier
+    classees = sorted(actus, key=lambda c: -len(actus[c]))[:NB_VALEURS_ACTUS]
+
+    def ligne_top(rang, l):
+        code, zone, cours, perf, date = l
+        nom = html.escape(NOMS.get(code, code))
+        lien = "https://finance.yahoo.com/quote/" + quote(code)
+        signal = " ✔ signal complet" if any(x[0] == code for x in signaux) else ""
+        return (f'<tr><td>{rang}</td><td><a href="{lien}" target="_blank" rel="noopener"><b>{nom}</b></a> '
+                f'<small>({html.escape(code)})</small></td><td>{zone}</td>'
+                f'<td class="n">{cours:.2f}</td><td class="n hausse">{perf:+.2f} %</td>'
+                f'<td>{date:%d/%m}</td><td><small>{signal}</small></td></tr>')
+
+    bloc_top = ('<div class="tab"><table><tr><th>#</th><th>Action</th><th>Marché</th><th>Clôture</th>'
+                '<th>Hausse</th><th>Séance</th><th></th></tr>'
+                + "".join(ligne_top(i, l) for i, l in enumerate(top, 1)) + '</table></div>') if top else \
+        "<p>Classement indisponible.</p>"
+
+    def carte_actus(code):
+        nom = NOMS.get(code, code)
+        items = "".join(
+            f'<li><a href="{html.escape(a["lien"], quote=True)}" target="_blank" rel="noopener">{html.escape(a["titre"])}</a> '
+            f'<small>{html.escape(str(a["source"]))}'
+            f'{" · " + a["date"].astimezone(ZoneInfo("Europe/Paris")).strftime("%d/%m %H:%M") if a["date"] else ""}</small></li>'
+            for a in actus[code][:NB_TITRES])
+        liens = " · ".join(f'<a href="{html.escape(u, quote=True)}" target="_blank" rel="noopener">{s}</a>'
+                           for s, u in liens_recherche(nom, code))
+        return (f'<div class="carte"><b>{html.escape(nom)}</b> <small>({html.escape(code)}) · '
+                f'{len(actus[code])} article(s)</small><ul>{items}</ul>'
+                f'<small>Plus d\'actualités : {liens}</small></div>')
+
+    if demo:
+        bloc_actus = "<p>Actualités indisponibles en mode démo.</p>"
+    elif classees:
+        bloc_actus = '<div class="g">' + "".join(carte_actus(c) for c in classees) + "</div>"
+    else:
+        bloc_actus = "<p>Aucune actualité récente trouvée sur Yahoo Finance pour ces actions.</p>"
 
     def carte(x):
         code, zone, cours, perf, date, a = x[:6]
@@ -793,12 +913,21 @@ def construire_rapport(donnees, zones, demo):
 .carte{{background:#fff;border:1px solid #dde1e7;border-radius:8px;padding:12px}}
 a{{color:#2f6fdb;text-decoration:none}}a:hover{{text-decoration:underline}}
 .voir{{display:inline-block;margin-top:6px;font-size:14px}}
-.demo{{background:#ffe3a3;padding:10px;font-weight:bold}}</style></head><body>
+.demo{{background:#ffe3a3;padding:10px;font-weight:bold}}
+.tab{{overflow-x:auto;background:#fff;border:1px solid #dde1e7;border-radius:8px}}
+table{{border-collapse:collapse;width:100%}}th,td{{padding:8px 10px;text-align:left;border-bottom:1px solid #eef0f3;white-space:nowrap}}
+th{{font-size:13px;color:#5b6675}}.n{{text-align:right;font-variant-numeric:tabular-nums}}.hausse{{color:#1a9e5c;font-weight:600}}
+ul{{padding-left:18px;margin:8px 0}}li{{margin-bottom:6px}}</style></head><body>
 <h1>Scanner Heikin Ashi</h1>{alerte}
-<p>{len(donnees)} actions analysées sur {len(zones)} · généré le {dt.datetime.now():%d/%m/%Y %H:%M}<br>
+<p>{len(donnees)} actions analysées sur {len(zones)} · généré le {dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y %H:%M} (heure de Paris)<br>
 Bougies : Heikin Ashi · <span style="color:#e8890c">MM20</span> · <span style="color:#2f6fdb">MM50</span></p>
 <h2>Signaux complets ({len(signaux)})</h2><div class="g">{"".join(map(carte, signaux)) or vide}</div>
 <h2>À surveiller ({len(surveiller)})</h2><div class="g">{"".join(map(carte, surveiller)) or vide}</div>
+<h2>Plus fortes hausses de la veille (top {NB_TOP})</h2>
+<p><small>Dernière séance terminée de chacune des {len(donnees)} actions analysées.</small></p>{bloc_top}
+<h2>Actualités des valeurs en vue</h2>
+<p><small>Titres Yahoo Finance des 72 dernières heures pour les plus fortes hausses et les signaux complets,
+classés par nombre d'articles. Liens de recherche vers Investing.com et Bourse Direct sous chaque action.</small></p>{bloc_actus}
 <h2>Test sur le passé</h2><p>{test}</p>
 <p><small>Outil d'aide à l'analyse, pas un conseil en investissement. Le passé ne préjuge pas de l'avenir.
 L'éligibilité au PEA est à vérifier auprès de votre courtier.</small></p></body></html>"""
