@@ -1,0 +1,27 @@
+name: Alertes horaires
+on:
+  schedule:
+    - cron: "*/30 7-21 * * 1-5"
+  workflow_dispatch:
+concurrency:
+  group: alertes
+permissions:
+  contents: write
+jobs:
+  alertes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance pandas
+      - run: python alertes_horaires.py
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      - name: Enregistrer les alertes déjà envoyées
+        run: |
+          git config user.name "github-actions"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add etat_alertes.json
+          git diff --cached --quiet || (git commit -m "Mise à jour des alertes envoyées" && git push)
