@@ -18,7 +18,7 @@ from urllib.parse import quote
 
 import pandas as pd
 
-from scanner_heikin_ashi import analyser, ACTIONS, NOMS
+from scanner_heikin_ashi import analyser, ZONES, NOMS
 
 DUREE_BARRE = pd.Timedelta(hours=1)
 FICHIER_ETAT = Path("etat_alertes.json")
@@ -41,17 +41,19 @@ def signal_sur_derniere_barre(df, maintenant):
 
 def telecharger_horaire(codes):
     import yfinance as yf
-    brut = yf.download(codes, period="60d", interval="60m", group_by="ticker",
-                       auto_adjust=True, progress=False)
     donnees = {}
-    for code in codes:
-        try:
-            df = brut[code][["Open", "High", "Low", "Close"]].dropna()
-        except KeyError:
-            continue
-        if len(df):
-            df.index = df.index.tz_convert("UTC")
-            donnees[code] = df
+    for i in range(0, len(codes), 150):          # par lots, pour ne pas surcharger Yahoo
+        lot = codes[i:i + 150]
+        brut = yf.download(lot, period="60d", interval="60m", group_by="ticker",
+                           auto_adjust=True, progress=False)
+        for code in lot:
+            try:
+                df = brut[code][["Open", "High", "Low", "Close"]].dropna()
+            except KeyError:
+                continue
+            if len(df):
+                df.index = df.index.tz_convert("UTC")
+                donnees[code] = df
     return donnees
 
 
@@ -82,8 +84,7 @@ def main():
         return
 
     maintenant = pd.Timestamp.now(tz="UTC")
-    zones = {code: zone for zone, liste in ACTIONS.items() for code in liste.split()}
-    donnees = telecharger_horaire(list(zones))
+    donnees = telecharger_horaire(list(ZONES))
     if not donnees:
         sys.exit("Aucune donnée reçue.")
 
