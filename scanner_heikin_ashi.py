@@ -25,7 +25,6 @@ PART_AU_DESSUS = 0.80    # part des séances passées au-dessus de la MM50 penda
 DUREE_MAX_REPLI = 15     # séances maximum passées sous la MM50 (au-delà, le repli est trop long)
 HORIZON_TEST = 20        # test historique : performance 20 séances après le signal
 HISTORIQUE = "3y"
-MAX_SURVEILLER = 24     # nombre maximum de cartes « en repli » affichées
 NB_TOP = 10              # nombre d'actions dans le classement des plus fortes hausses de la veille
 URL_PRT = "https://www.prorealtime.com/fr/web"   # lien du bouton ProRealTime ; vide = bouton masqué
 
@@ -745,25 +744,6 @@ def donnees_demo(codes):
     return donnees
 
 
-def graphique(a, n=60):
-    """Graphique SVG : bougies Heikin Ashi (doji en ambre) et MM50 (bleu)."""
-    d = a.tail(n)
-    bas = np.nanmin([d.l.min(), d.mm50.min()])
-    haut = np.nanmax([d.h.max(), d.mm50.max()])
-    y = lambda v: 150 - (v - bas) / ((haut - bas) or 1) * 140
-    s = ['<svg viewBox="0 0 360 160" width="100%" role="img" aria-label="Bougies Heikin Ashi sur 60 séances avec MM50">']
-    for i, r in enumerate(d.itertuples()):
-        x = i * 6 + 3
-        cl = "dj" if r.doji else ("up" if r.c > r.o else "dn")
-        s.append(f'<line class="{cl}" x1="{x}" x2="{x}" y1="{y(r.h):.1f}" y2="{y(r.l):.1f}"/>')
-        s.append(f'<rect class="{cl}" x="{x-2}" width="4" y="{y(max(r.o, r.c)):.1f}" '
-                 f'height="{max(abs(y(r.o)-y(r.c)), 1):.1f}"/>')
-    for col, cl in (("mm50", "m50"),):
-        pts = " ".join(f"{i*6+3},{y(v):.1f}" for i, v in enumerate(d[col]) if not np.isnan(v))
-        s.append(f'<polyline class="{cl}" points="{pts}"/>')
-    return "".join(s) + "</svg>"
-
-
 def classement_hausses(donnees, zones):
     """Plus fortes hausses de la dernière séance terminée (la « veille »), toutes actions confondues."""
     lignes = []
@@ -827,7 +807,9 @@ svg{display:block;margin:8px 0 10px}.up{stroke:var(--up);fill:var(--up)}.dn{stro
 .ligne{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}
 .ligne:first-child{border-top:0}.rang{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600}
 .ligne .id{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
-.nums{text-align:right;font-variant-numeric:tabular-nums}.nums b{display:block}.ligne .actions{grid-column:1 / -1}
+h3{font-size:14px;margin:18px 0 8px;display:flex;align-items:center;gap:8px;color:var(--muted)}
+.detail{flex-basis:100%;font-size:12px;color:var(--warn)}
+.nums{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.nums b{display:block}.ligne .actions{grid-column:1 / -1}
 @media (min-width:760px){.ligne{grid-template-columns:30px minmax(0,1fr) 120px auto}.ligne .actions{grid-column:auto}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
@@ -871,10 +853,7 @@ def construire_rapport(donnees, zones, demo):
             if i + 1 + HORIZON_TEST < len(df):
                 passes.append(df.Close.iloc[i + 1 + HORIZON_TEST] / df.Close.iloc[i + 1] - 1)
 
-    signaux.sort(key=lambda x: -x[5].iloc[-1].hausse_avant)     # les plus belles tendances d'abord
-    surveiller.sort(key=lambda x: -x[5].iloc[-1].ecart)         # les plus proches de la MM50 d'abord
     nb_surveiller = len(surveiller)
-    surveiller = surveiller[:MAX_SURVEILLER]
     top = classement_hausses(donnees, zones)
     codes_signal = {x[0] for x in signaux}
 
@@ -895,19 +874,6 @@ def construire_rapport(donnees, zones, demo):
     def pill(perf, suffixe=""):
         return f'<span class="pill{" neg" if perf < 0 else ""}">{perf:+.1f} %{suffixe}</span>'
 
-    def carte(x):
-        code, zone, cours, perf, date, a = x[:6]
-        nom = html.escape(NOMS.get(code, code))
-        d = a.iloc[-1]
-        detail = (f'<p class="manque">Sous la MM50 depuis {int(d.jours_sous)} séance(s) ({d.ecart:+.1f} %) · '
-                  f'{d.hausse_avant:+.0f} % sur {SEMAINES_TENDANCE} semaines avant le repli</p>')
-        return (f'<article class="carte" data-s="{recherche(code)}"><div class="entete"><div>'
-                f'<a class="nom" href="https://fr.finance.yahoo.com/quote/{quote(code)}" target="_blank" rel="noopener">{nom}</a>'
-                f'<span class="tick">{html.escape(ticker_prt(code))}</span></div><span class="badge">{zone}</span></div>'
-                f'<div class="prix"><b>{cours:.2f}</b>{pill(perf, " sur 20 séances")}</div>'
-                f'<div class="date">Clôture du {date:%d/%m/%Y}</div>{detail}'
-                f'{graphique(a)}{actions(code)}</article>')
-
     def ligne_top(rang, l):
         code, zone, cours, perf, date = l
         nom = html.escape(NOMS.get(code, code))
@@ -918,8 +884,32 @@ def construire_rapport(donnees, zones, demo):
                 f'<span class="badge">{zone}</span>{signal}</div>'
                 f'<div class="nums"><b>{cours:.2f}</b>{pill(perf)}</div>{actions(code)}</li>')
 
-    def bloc_cartes(liste, vide):
-        return ('<div class="grille">' + "".join(map(carte, liste)) + '</div>') if liste else f'<div class="vide">{vide}</div>'
+    def indice(zone):
+        return "Euronext Paris" if "Euronext" in zone else ("S&P 500" if "S&P" in zone else "Nasdaq")
+
+    def ligne_action(rang, x):
+        code, zone, cours, perf, date, a = x
+        d = a.iloc[-1]
+        nom = html.escape(NOMS.get(code, code))
+        return (f'<li class="ligne" data-s="{recherche(code)}"><span class="rang">{rang}</span>'
+                f'<div class="id"><a class="nom" href="https://fr.finance.yahoo.com/quote/{quote(code)}" target="_blank" '
+                f'rel="noopener">{nom}</a><span class="tick">{html.escape(ticker_prt(code))}</span>'
+                f'{"<span class=badge>" + zone + "</span>" if "+" in zone else ""}'
+                f'<span class="detail">Sous la MM50 depuis {int(d.jours_sous)} séance(s) ({d.ecart:+.1f} %)</span></div>'
+                f'<div class="nums"><b>{cours:.2f}</b>{pill(perf)}</div>{actions(code)}</li>')
+
+    def bloc_liste(liste, vide):
+        """Liste par indice boursier ; dans chaque indice, les plus fortes baisses sur 20 séances d'abord."""
+        if not liste:
+            return f'<div class="vide">{vide}</div>'
+        morceaux = []
+        for nom_indice in ("Euronext Paris", "S&P 500", "Nasdaq"):
+            groupe = sorted((x for x in liste if indice(x[1]) == nom_indice), key=lambda x: x[3])
+            if groupe:
+                lignes = "".join(ligne_action(i, x) for i, x in enumerate(groupe, 1))
+                morceaux.append(f'<h3>{nom_indice} <span class="cnt">{len(groupe)}</span></h3>'
+                                f'<ol class="liste">{lignes}</ol>')
+        return "".join(morceaux)
 
     if passes:
         p = np.array(passes)
@@ -948,12 +938,12 @@ def construire_rapport(donnees, zones, demo):
 <main class="wrap">{alerte}
 <section id="signaux"><h2>Signaux : doji pendant le repli <span class="cnt">{len(signaux)}</span></h2>
 <p class="aide">Action en tendance haussière depuis plusieurs semaines, repassée sous la MM50, avec une bougie Heikin Ashi doji à la dernière séance.
-Graphiques : <span style="color:#e8890c">■</span> bougie doji · <span style="color:#3b82f6">■</span> MM50.</p>
-{bloc_cartes(signaux, "Aucun doji pendant un repli à la dernière séance.")}</section>
+Classées par indice, puis par baisse sur 20 séances (la plus forte en premier) ; le pourcentage affiché est la variation sur ces 20 séances.</p>
+{bloc_liste(signaux, "Aucun doji pendant un repli à la dernière séance.")}</section>
 <section id="surveiller"><h2>En repli sous la MM50 <span class="cnt">{nb_surveiller}</span></h2>
 <p class="aide">Même situation, mais sans doji pour l'instant : un doji peut apparaître les prochains jours.
-{("Les %d plus proches de la MM50 sont affichées." % MAX_SURVEILLER) if nb_surveiller > MAX_SURVEILLER else ""}</p>
-{bloc_cartes(surveiller, "Aucune action en repli sous la MM50 aujourd'hui.")}</section>
+Classées par indice, puis par baisse sur 20 séances.</p>
+{bloc_liste(surveiller, "Aucune action en repli sous la MM50 aujourd'hui.")}</section>
 <section id="hausses"><h2>Plus fortes hausses de la veille <span class="cnt">top {NB_TOP}</span></h2>
 <p class="aide">Dernière séance terminée de chacune des {len(donnees)} actions analysées.</p>{bloc_top}</section>
 <section id="test"><h2>Test sur le passé</h2>{test}</section>
