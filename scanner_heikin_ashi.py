@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Scanner Heikin Ashi : doji puis 2 bougies vertes + MM20 croisant la MM50 à la hausse.
+"""Scanner Heikin Ashi : action en tendance haussière depuis des semaines, repassée sous la MM50
+(repli, en journalier), qui forme une bougie doji = signal d'achat à court terme.
 
 Installation : pip install yfinance pandas
 Utilisation  : python scanner_heikin_ashi.py          (cours réels, Yahoo Finance)
@@ -19,9 +20,12 @@ import pandas as pd
 
 # ---------------- RÉGLAGES (modifiables) ----------------
 SEUIL_DOJI = 0.10        # corps HA <= 10 % de l'amplitude de la bougie
-FENETRE_CROISEMENT = 5   # croisement MM20/MM50 datant de 5 séances au plus
+SEMAINES_TENDANCE = 6    # « plusieurs semaines » de tendance haussière avant le repli
+PART_AU_DESSUS = 0.80    # part des séances passées au-dessus de la MM50 pendant cette période
+DUREE_MAX_REPLI = 15     # séances maximum passées sous la MM50 (au-delà, le repli est trop long)
 HORIZON_TEST = 20        # test historique : performance 20 séances après le signal
 HISTORIQUE = "3y"
+MAX_SURVEILLER = 24     # nombre maximum de cartes « en repli » affichées
 NB_TOP = 10              # nombre d'actions dans le classement des plus fortes hausses de la veille
 URL_PRT = "https://www.prorealtime.com/fr/web"   # lien du bouton ProRealTime ; vide = bouton masqué
 
@@ -672,25 +676,37 @@ def heikin_ashi(df):
 
 
 def analyser(df):
-    """Ajoute à chaque séance les conditions de la stratégie."""
+    """Ajoute à chaque séance les conditions de la stratégie :
+    1) tendance haussière pendant plusieurs semaines (cours au-dessus de la MM50, MM50 qui monte) ;
+    2) puis le cours repasse sous la MM50 (repli) ;
+    3) signal = bougie Heikin Ashi doji pendant ce repli."""
+    n_tend = SEMAINES_TENDANCE * 5
     ha = heikin_ashi(df)
     amplitude = ha.h - ha.l
     doji = (amplitude > 0) & ((ha.c - ha.o).abs() <= SEUIL_DOJI * amplitude)
-    verte = (ha.c > ha.o) & ~doji
-    # doji, puis 1re verte, puis 2e verte (= séance du signal)
-    motif = doji.shift(2, fill_value=False) & verte.shift(1, fill_value=False) & verte
 
-    mm20 = df.Close.rolling(20).mean()
     mm50 = df.Close.rolling(50).mean()
-    croise = (mm20 > mm50) & (mm20.shift(1) <= mm50.shift(1))
-    recent = croise.astype(int).rolling(FENETRE_CROISEMENT, min_periods=1).max() == 1
-    monte = (df.Close > mm20) & (df.Close > df.Close.shift(20))
+    au_dessus = df.Close > mm50
+    sous = (df.Close < mm50) & mm50.notna()
+    # tendance haussière : cours surtout au-dessus de la MM50 et MM50 plus haute qu'il y a n séances
+    tendance = (au_dessus.rolling(n_tend).mean() >= PART_AU_DESSUS) & (mm50 > mm50.shift(n_tend))
+    # nombre de séances consécutives sous la MM50
+    jours = sous.astype(int).groupby((~sous).cumsum()).cumsum().values
+    # la tendance doit être vraie la veille de la sortie sous la MM50
+    avant = np.arange(len(df)) - jours
+    ok = (jours > 0) & (avant >= 0)
+    av = np.clip(avant, 0, None)
+    tendance_avant = np.where(ok, tendance.values[av], False)
+    c0 = df.Close.shift(n_tend).values[av]
+    hausse = np.where(ok & (c0 > 0), (df.Close.values[av] / c0 - 1) * 100, np.nan)
 
-    ha["mm20"], ha["mm50"] = mm20, mm50
-    ha["motif"] = motif
-    ha["croisement"] = recent & (mm20 > mm50)
-    ha["monte"] = monte
-    ha["signal"] = ha.motif & ha.croisement & ha.monte
+    ha["mm50"] = mm50
+    ha["doji"] = doji
+    ha["jours_sous"] = jours
+    ha["ecart"] = (df.Close / mm50 - 1) * 100
+    ha["hausse_avant"] = hausse
+    ha["repli"] = sous & (jours <= DUREE_MAX_REPLI) & tendance_avant
+    ha["signal"] = ha.repli & ha.doji
     return ha
 
 
@@ -730,19 +746,19 @@ def donnees_demo(codes):
 
 
 def graphique(a, n=60):
-    """Graphique SVG : bougies Heikin Ashi, MM20 (orange), MM50 (bleu)."""
+    """Graphique SVG : bougies Heikin Ashi (doji en ambre) et MM50 (bleu)."""
     d = a.tail(n)
     bas = np.nanmin([d.l.min(), d.mm50.min()])
     haut = np.nanmax([d.h.max(), d.mm50.max()])
     y = lambda v: 150 - (v - bas) / ((haut - bas) or 1) * 140
-    s = ['<svg viewBox="0 0 360 160" width="100%" role="img" aria-label="Bougies Heikin Ashi sur 60 séances avec MM20 et MM50">']
+    s = ['<svg viewBox="0 0 360 160" width="100%" role="img" aria-label="Bougies Heikin Ashi sur 60 séances avec MM50">']
     for i, r in enumerate(d.itertuples()):
         x = i * 6 + 3
-        cl = "up" if r.c > r.o else "dn"
+        cl = "dj" if r.doji else ("up" if r.c > r.o else "dn")
         s.append(f'<line class="{cl}" x1="{x}" x2="{x}" y1="{y(r.h):.1f}" y2="{y(r.l):.1f}"/>')
         s.append(f'<rect class="{cl}" x="{x-2}" width="4" y="{y(max(r.o, r.c)):.1f}" '
                  f'height="{max(abs(y(r.o)-y(r.c)), 1):.1f}"/>')
-    for col, cl in (("mm20", "m20"), ("mm50", "m50")):
+    for col, cl in (("mm50", "m50"),):
         pts = " ".join(f"{i*6+3},{y(v):.1f}" for i, v in enumerate(d[col]) if not np.isnan(v))
         s.append(f'<polyline class="{cl}" points="{pts}"/>')
     return "".join(s) + "</svg>"
@@ -802,8 +818,8 @@ section{margin-top:26px}h2{font-size:17px;margin:0 0 4px;display:flex;align-item
 .prix b{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .pill{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--up)}.pill.neg{color:var(--down)}
 .date{color:var(--muted);font-size:12px}.manque{margin:6px 0 0;font-size:13px;color:var(--warn)}
-svg{display:block;margin:8px 0 10px}.up{stroke:var(--up);fill:var(--up)}.dn{stroke:var(--down);fill:var(--down)}
-.m20,.m50{fill:none;stroke-width:1.6}.m20{stroke:#e8890c}.m50{stroke:#3b82f6}
+svg{display:block;margin:8px 0 10px}.up{stroke:var(--up);fill:var(--up)}.dn{stroke:var(--down);fill:var(--down)}.dj{stroke:#e8890c;fill:#e8890c}
+.m50{fill:none;stroke-width:1.6;stroke:#3b82f6}
 .actions{display:flex;flex-wrap:wrap;gap:6px}
 .btn{font:inherit;font-size:13px;font-weight:550;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);cursor:pointer;min-height:34px;display:inline-flex;align-items:center}
 .btn:hover{background:var(--chip);text-decoration:none}.btn.prt{color:var(--accent)}
@@ -848,16 +864,17 @@ def construire_rapport(donnees, zones, demo):
         ligne = (code, zones[code], df.Close.iloc[-1], perf20, df.index[-1].date(), a)
         if dernier.signal:
             signaux.append(ligne)
-        elif dernier.monte and (dernier.croisement or (dernier.motif and dernier.mm20 > dernier.mm50)):
-            manque = "motif Heikin Ashi" if dernier.croisement else "croisement récent"
-            surveiller.append(ligne + (manque,))
+        elif dernier.repli:
+            surveiller.append(ligne)
         # test historique : achat à la clôture du lendemain, revente HORIZON_TEST séances après
         for i in np.flatnonzero(a.signal.values):
             if i + 1 + HORIZON_TEST < len(df):
                 passes.append(df.Close.iloc[i + 1 + HORIZON_TEST] / df.Close.iloc[i + 1] - 1)
 
-    signaux.sort(key=lambda x: -x[3])
-    surveiller.sort(key=lambda x: -x[3])
+    signaux.sort(key=lambda x: -x[5].iloc[-1].hausse_avant)     # les plus belles tendances d'abord
+    surveiller.sort(key=lambda x: -x[5].iloc[-1].ecart)         # les plus proches de la MM50 d'abord
+    nb_surveiller = len(surveiller)
+    surveiller = surveiller[:MAX_SURVEILLER]
     top = classement_hausses(donnees, zones)
     codes_signal = {x[0] for x in signaux}
 
@@ -881,18 +898,20 @@ def construire_rapport(donnees, zones, demo):
     def carte(x):
         code, zone, cours, perf, date, a = x[:6]
         nom = html.escape(NOMS.get(code, code))
-        manque = f'<p class="manque">À confirmer : {x[6]}</p>' if len(x) > 6 else ""
+        d = a.iloc[-1]
+        detail = (f'<p class="manque">Sous la MM50 depuis {int(d.jours_sous)} séance(s) ({d.ecart:+.1f} %) · '
+                  f'{d.hausse_avant:+.0f} % sur {SEMAINES_TENDANCE} semaines avant le repli</p>')
         return (f'<article class="carte" data-s="{recherche(code)}"><div class="entete"><div>'
                 f'<a class="nom" href="https://fr.finance.yahoo.com/quote/{quote(code)}" target="_blank" rel="noopener">{nom}</a>'
                 f'<span class="tick">{html.escape(ticker_prt(code))}</span></div><span class="badge">{zone}</span></div>'
                 f'<div class="prix"><b>{cours:.2f}</b>{pill(perf, " sur 20 séances")}</div>'
-                f'<div class="date">Clôture du {date:%d/%m/%Y}</div>{manque}'
+                f'<div class="date">Clôture du {date:%d/%m/%Y}</div>{detail}'
                 f'{graphique(a)}{actions(code)}</article>')
 
     def ligne_top(rang, l):
         code, zone, cours, perf, date = l
         nom = html.escape(NOMS.get(code, code))
-        signal = '<span class="badge sig">Signal complet</span>' if code in codes_signal else ""
+        signal = '<span class="badge sig">Doji en repli</span>' if code in codes_signal else ""
         return (f'<li class="ligne" data-s="{recherche(code)}"><span class="rang">{rang}</span>'
                 f'<div class="id"><a class="nom" href="https://fr.finance.yahoo.com/quote/{quote(code)}" target="_blank" '
                 f'rel="noopener">{nom}</a><span class="tick">{html.escape(ticker_prt(code))}</span>'
@@ -924,16 +943,17 @@ def construire_rapport(donnees, zones, demo):
 <span class="maj">{len(donnees)} actions analysées · mis à jour le {maj:%d/%m/%Y à %H:%M} (Paris)</span></div>
 <div class="outils"><input id="q" type="search" placeholder="Filtrer les actions affichées (nom ou ticker)" aria-label="Filtrer les actions affichées"></div></div></header>
 <div class="barre"><div class="wrap"><nav class="nav" aria-label="Sections"><a href="#signaux">Signaux <b>{len(signaux)}</b></a>
-<a href="#surveiller">À surveiller <b>{len(surveiller)}</b></a><a href="#hausses">Hausses de la veille</a>
+<a href="#surveiller">En repli <b>{nb_surveiller}</b></a><a href="#hausses">Hausses de la veille</a>
 <a href="#test">Test passé</a></nav></div></div>
 <main class="wrap">{alerte}
-<section id="signaux"><h2>Signaux complets <span class="cnt">{len(signaux)}</span></h2>
-<p class="aide">Doji, puis deux bougies Heikin Ashi vertes, MM20 passée au-dessus de la MM50, tendance haussière.
-Graphiques : <span style="color:#e8890c">■</span> MM20 · <span style="color:#3b82f6">■</span> MM50.</p>
-{bloc_cartes(signaux, "Aucune action ne remplit tous les critères aujourd'hui.")}</section>
-<section id="surveiller"><h2>À surveiller <span class="cnt">{len(surveiller)}</span></h2>
-<p class="aide">En tendance haussière, mais il manque une condition.</p>
-{bloc_cartes(surveiller, "Rien à surveiller aujourd'hui.")}</section>
+<section id="signaux"><h2>Signaux : doji pendant le repli <span class="cnt">{len(signaux)}</span></h2>
+<p class="aide">Action en tendance haussière depuis plusieurs semaines, repassée sous la MM50, avec une bougie Heikin Ashi doji à la dernière séance.
+Graphiques : <span style="color:#e8890c">■</span> bougie doji · <span style="color:#3b82f6">■</span> MM50.</p>
+{bloc_cartes(signaux, "Aucun doji pendant un repli à la dernière séance.")}</section>
+<section id="surveiller"><h2>En repli sous la MM50 <span class="cnt">{nb_surveiller}</span></h2>
+<p class="aide">Même situation, mais sans doji pour l'instant : un doji peut apparaître les prochains jours.
+{("Les %d plus proches de la MM50 sont affichées." % MAX_SURVEILLER) if nb_surveiller > MAX_SURVEILLER else ""}</p>
+{bloc_cartes(surveiller, "Aucune action en repli sous la MM50 aujourd'hui.")}</section>
 <section id="hausses"><h2>Plus fortes hausses de la veille <span class="cnt">top {NB_TOP}</span></h2>
 <p class="aide">Dernière séance terminée de chacune des {len(donnees)} actions analysées.</p>{bloc_top}</section>
 <section id="test"><h2>Test sur le passé</h2>{test}</section>
