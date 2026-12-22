@@ -1,7 +1,7 @@
-name: Alertes horaires
+name: Alertes achat
 on:
   schedule:
-    - cron: "*/30 7-21 * * 1-5"
+    - cron: "30 5 * * 1-5"
   workflow_dispatch:
     inputs:
       test:
@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install yfinance pandas
-      - run: python alertes_horaires.py ${{ inputs.test && '--test' || '' }}
+      - run: python alertes_achat.py ${{ inputs.test && '--test' || '' }}
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
       - name: Enregistrer les alertes déjà envoyées
