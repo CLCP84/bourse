@@ -1298,7 +1298,7 @@ var VUES={apercu:vueApercu,signaux:vueSignaux,portefeuille:vuePortefeuille,perfo
 /* navigation */
 function chrome(){
   var nav=TABS.map(function(t){return '<button type="button" data-act="aller" data-t="'+t[0]+'">'+IC[t[0]]+'<span>'+t[1]+'</span></button>'}).join("");
-  $("#rail").innerHTML='<div class="brand">'+MARQUE+'<span>Scanner Heikin Ashi</span></div><nav aria-label="Sections">'+nav+'</nav><div class="bas"><span>'+D.n+' actions analysées</span>'+(D.taux?'<span>1 € = '+nf(D.taux,4)+' $</span>':'')+'<button type="button" class="lien" data-act="theme" id="theme">Thème : auto</button></div>';
+  $("#rail").innerHTML='<div class="brand">'+MARQUE+'<span>Scanner Heikin Ashi</span></div><nav aria-label="Sections">'+nav+'</nav><div class="bas"><span>'+D.n+' actions analysées'+(D.total>D.n?' sur '+D.total:'')+'</span>'+(D.taux?'<span>1 € = '+nf(D.taux,4)+' $</span>':'')+'<button type="button" class="lien" data-act="theme" id="theme">Thème : auto</button></div>';
   $("#tabbar").innerHTML=nav;
 }
 function marquerNav(){$$("[data-act=aller]").forEach(function(b){if(b.getAttribute("data-t")===S.tab)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})}
@@ -1504,7 +1504,7 @@ def construire_donnees(donnees, zones, demo, taux=None):
            for c, z, cl, p, d in classement_hausses(donnees, zones)]
     derniere = max(df.index[-1] for df in donnees.values())
     return {"maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
-            "demo": bool(demo), "n": len(donnees), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
+            "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
             "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
@@ -1526,6 +1526,11 @@ def main():
     taux = taux_eurusd(demo)
     sortie.write_text(construire_rapport(donnees, zones, demo, taux), encoding="utf-8")
     print(f"Tableau de bord créé : {sortie}")
+    manquants = sorted(c for c in zones if c not in donnees)
+    print(f"VERIFICATION : {len(donnees)} actions analysées sur {len(zones)}"
+          + (f" ; sans données ({len(manquants)}) : {', '.join(manquants[:40])}{' …' if len(manquants) > 40 else ''}" if manquants else ""))
+    print("VERIFICATION : taux EUR/USD " + (f"{taux:.4f}" if taux else "indisponible (les équivalents en euros seront absents)"))
+    print(f"VERIFICATION : dernière séance {max(df.index[-1] for df in donnees.values()):%d/%m/%Y}")
     if "--sans-ouvrir" not in sys.argv:
         webbrowser.open(sortie.as_uri())
 
