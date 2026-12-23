@@ -947,6 +947,15 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 @media (max-width:420px){.champs{grid-template-columns:minmax(0,1fr)}}
 .note{font-size:12.5px;color:var(--ink2);margin-top:28px;max-width:80ch}
 @media (prefers-reduced-motion:no-preference){.btn{transition:background-color .12s}}
+.evts{display:flex;flex-wrap:wrap;gap:6px}
+.evt{display:inline-flex;align-items:center;gap:5px;font-size:12px;border-radius:999px;padding:2px 9px;background:var(--chip);color:var(--ink2)}
+.evt svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.evt.proche{background:color-mix(in srgb,var(--doji-fill) 22%,transparent);color:var(--doji);font-weight:600}
+.li .evts{margin-top:4px}
+.faits .large{grid-column:1/-1}
+.tag.new{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.reglage{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);flex-wrap:wrap}
+.reglage input{width:90px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-height:36px}
 """
 
 JS = r"""(function(){
@@ -975,6 +984,28 @@ var indice=function(z){return /Euronext/.test(z)?"Euronext Paris":(/S&P/.test(z)
 var ORDRE=["Euronext Paris","S&P 500","Nasdaq"];
 function groupes(liste,get){var o=[];ORDRE.forEach(function(n){var g=liste.filter(function(x){return indice(ZONE(get(x)))===n});if(g.length)o.push([n,g])});return o}
 var yahoo=function(c){return "https://fr.finance.yahoo.com/quote/"+encodeURIComponent(c)};
+var RK="reglages_ha_v1";
+var R=(function(){try{var o=JSON.parse(localStorage.getItem(RK));if(o&&o.risque>0)return o}catch(e){}return {risque:50}})();
+function sauverR(){try{localStorage.setItem(RK,JSON.stringify(R))}catch(e){}}
+var ICAL='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>';
+var ICOIN='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M14.8 9.4a3.2 3.2 0 1 0 0 5.2M8.5 11h5M8.5 13h5"/></svg>';
+function evtChips(c){
+  var e=D.evt&&D.evt[c];if(!e)return "";
+  var t0=new Date(today()+"T00:00:00"),o="";
+  function un(iso,ic,lab,tit){
+    if(!iso)return;var dd=Math.round((new Date(iso+"T00:00:00")-t0)/864e5);if(dd<0||dd>45)return;
+    o+='<span class="evt'+(dd<=7?" proche":"")+'" title="'+esc(tit)+'">'+ic+lab+" "+(dd===0?"aujourd'hui":dd===1?"demain":"dans "+dd+" j")+" ("+iso.slice(8,10)+"/"+iso.slice(5,7)+")</span>"}
+  un(e.res,ICAL,"Résultats","Publication des résultats : le cours peut bouger fortement ce jour-là");
+  un(e.div,ICOIN,"Dividende","Date de détachement du dividende : acheter à partir de cette date ne donne plus droit au dividende, et le cours baisse en général du montant versé");
+  return o?'<div class="evts">'+o+'</div>':"";
+}
+function taille(s,prix,d){
+  var fx=d==="$"?D.taux:1;
+  if(!fx||!(R.risque>0)||prix==null||!(prix>s.stop))return "";
+  var perte=(prix-s.stop)/fx,n=Math.floor(R.risque/perte),cout=n*prix/fx;
+  var v=n>=1?n+" action"+(n>1?"s":"")+'<small>≈ '+eur(cout,0)+' investis</small>':'Moins d\'une action<small>le stop est trop large pour ce montant</small>';
+  return '<div class="large"><dt>Pour risquer '+eur(R.risque,0)+' au stop</dt><dd>'+v+'</dd></div>';
+}
 
 /* icônes */
 var IC={
@@ -1129,21 +1160,26 @@ function carteSignal(s){
   var c=s.c,d=dev(c),k=cours(c),prix=k?k[0]:null;
   var aria="Stop "+nf(s.stop)+" "+d+", cours "+nf(prix)+" "+d+", objectif "+nf(s.obj)+" "+d;
   var z=ZONE(c);
-  return '<article class="pos"><header><div class="id"><a class="nom" href="'+yahoo(c)+'" target="_blank" rel="noopener">'+esc(NOM(c))+'</a><span class="tick">'+esc(TICK(c))+'</span>'+(/\+/.test(z)?'<span class="tag">'+esc(z)+'</span>':"")+'</div>'+
+  return '<article class="pos"><header><div class="id"><a class="nom" href="'+yahoo(c)+'" target="_blank" rel="noopener">'+esc(NOM(c))+'</a><span class="tick">'+esc(TICK(c))+'</span>'+(/\+/.test(z)?'<span class="tag">'+esc(z)+'</span>':"")+(s.nv?'<span class="tag new">Nouveau</span>':"")+'</div>'+
     '<div class="px"><b>'+nf(prix)+" "+d+'</b>'+(d==="$"&&D.taux?'<small>≈ '+eqv(prix)+'</small>':'')+(k?'<small>clôture du '+esc(k[2])+'</small>':'')+'</div></header>'+
-    '<div>'+pill(s.p20,pc(s.p20)+" en 20 séances")+'</div>'+
+    '<div>'+pill(s.p20,pc(s.p20)+" en 20 séances")+'</div>'+evtChips(c)+
     jauge({stop:s.stop,obj:s.obj,prix:prix,dv:d,aria:aria})+
     '<dl class="faits"><div><dt>Stop</dt><dd>'+nf(s.stop)+" "+d+'<small>−'+nf(s.risque,1)+' %'+(d==="$"&&D.taux?" · ≈ "+eqv(s.stop):"")+'</small></dd></div>'+
     '<div><dt>Objectif (MM50)</dt><dd>'+nf(s.obj)+" "+d+'<small>+'+nf(s.gain,1)+' %'+(d==="$"&&D.taux?" · ≈ "+eqv(s.obj):"")+'</small></dd></div>'+
     '<div><dt>Gain pour 1 de risque</dt><dd>'+rr(s.ratio)+'</dd></div>'+
-    '<div><dt>Repli</dt><dd>'+s.j+' séance'+(s.j>1?"s":"")+'<small>'+pc(s.ecart)+' sous la MM50</small></dd></div></dl>'+
+    '<div><dt>Repli</dt><dd>'+s.j+' séance'+(s.j>1?"s":"")+'<small>'+pc(s.ecart)+' sous la MM50</small></dd></div>'+taille(s,prix,d)+'</dl>'+
     '<div class="actions" style="margin-top:2px"><button type="button" class="btn pri petit" data-act="ajout" data-code="'+esc(c)+'">J\'ai acheté</button>'+btns(c)+'</div></article>';
 }
 function ligneRepli(r){
   var c=r.c,k=cours(c),d=dev(c);
   return '<li class="li"><div><a class="nom" style="font-size:15px" href="'+yahoo(c)+'" target="_blank" rel="noopener">'+esc(NOM(c))+'</a> <span class="tick">'+esc(TICK(c))+'</span>'+
-    '<div class="meta">'+r.j+' séance'+(r.j>1?"s":"")+' sous la MM50, écart '+pc(r.ecart)+'</div></div>'+
+    '<div class="meta">'+r.j+' séance'+(r.j>1?"s":"")+' sous la MM50, écart '+pc(r.ecart)+'</div>'+evtChips(c)+'</div>'+
     '<div class="dr"><b>'+(k?nf(k[0])+" "+d:"")+'</b><div>'+pill(r.p20,pc(r.p20))+'</div></div></li>';
+}
+function ligneHisto(x){
+  var c=x.c,d=dev(c),e=x.etat==="stop"?'<span class="etat ko">'+ICS.ko+'Stop touché</span>':(x.etat==="objectif"?'<span class="etat ok">'+ICS.ok+'Objectif atteint</span>':'<span class="pill">En cours</span>');
+  return '<li class="li"><div><a class="nom" style="font-size:15px" href="'+yahoo(c)+'" target="_blank" rel="noopener">'+esc(NOM(c))+'</a> <span class="tick">'+esc(TICK(c))+'</span><div class="meta">Clôture du signal '+nf(x.k)+' '+d+', stop '+nf(x.stop)+', objectif '+nf(x.obj)+'</div></div>'+
+    '<div class="dr"><b>'+nf(x.now)+' '+d+'</b><div>'+pill(x.since,pc(x.since)+' depuis')+'</div><div style="margin-top:4px">'+e+'</div></div></li>';
 }
 function filtre(liste){
   var q=S.q.trim().toLowerCase();
@@ -1198,7 +1234,9 @@ function vueSignaux(){
   var h='<div class="tete"><div><h1>Signaux</h1><div class="sous">Clôture du '+esc(D.seance)+'. Tendance haussière sur '+D.sem+' semaines, repli sous la MM50, puis doji Heikin Ashi.</div></div></div>';
   if(D.demo)h+='<div class="demo">Mode démo : cours fictifs, ne pas utiliser pour investir.</div>';
   h+='<div class="outils"><div class="seg" role="group" aria-label="Indice">'+["Tous"].concat(ORDRE).map(function(n){return '<button type="button" data-act="ind" data-v="'+esc(n)+'" aria-pressed="'+(S.ind===n)+'">'+esc(n)+'</button>'}).join("")+'</div>'+
-    '<input class="recherche" id="q" type="search" placeholder="Rechercher un nom ou un ticker" value="'+esc(S.q)+'" aria-label="Rechercher"></div><div id="listes"></div>';
+    '<input class="recherche" id="q" type="search" placeholder="Rechercher un nom ou un ticker" value="'+esc(S.q)+'" aria-label="Rechercher"></div>'+
+    '<div class="outils"><label class="reglage" for="risque">Perte maximale acceptée par trade<input id="risque" type="number" min="1" step="any" inputmode="decimal" value="'+R.risque+'"> €</label></div><div id="listes"></div>';
+  AFTER.push(function(){var ri=$("#risque");if(ri)ri.addEventListener("input",function(){var v=parseFloat(String(ri.value).replace(",","."));if(v>0){R.risque=v;sauverR();listes()}})});
   AFTER.push(listes);
   return h+note();
 }
@@ -1208,6 +1246,12 @@ function listes(){
   h+='<p class="aide">Chaque carte montre le stop (0,5 % sous le plus bas du doji), l\'objectif (retour sur la MM50) et la place du cours entre les deux. Plus le cours est proche du stop, plus le rapport gain/risque est élevé. Classement par indice, puis par baisse sur 20 séances.</p>';
   if(!sig.length)h+='<div class="vide">Aucun signal pour ce filtre.</div>';
   groupes(sig.slice().sort(function(a,b){return a.p20-b.p20}),function(x){return x.c}).forEach(function(g){h+='<h3>'+g[0]+' <span class="n">'+g[1].length+'</span></h3><div class="grille">'+g[1].map(carteSignal).join("")+'</div>'});
+  var hi=filtre(D.histo||[]);
+  h+='</section><section><h2>Signaux des séances précédentes <span class="n">'+hi.length+'</span></h2><p class="aide">Les doji des 4 séances avant la dernière, et ce qui s\'est passé depuis. Stop et objectif sont ceux du jour du signal ; « Stop touché » veut dire que le plus bas d\'une séance suivante est passé sous le stop.</p>';
+  if(!hi.length)h+='<div class="vide">Aucun signal lors des séances précédentes pour ce filtre.</div>';
+  else{var dates=[];hi.forEach(function(x){if(dates.indexOf(x.d)<0)dates.push(x.d)});dates.sort().reverse();
+    dates.forEach(function(dd){var g=hi.filter(function(x){return x.d===dd}).sort(function(a,b){return a.since-b.since});
+      h+='<h3>'+fd(dd)+' <span class="n">'+g.length+'</span></h3><ul class="liste">'+g.map(ligneHisto).join("")+'</ul>'})}
   h+='</section><section><h2>En repli sous la MM50 <span class="n">'+rep.length+'</span></h2><p class="aide">Même situation, sans doji pour l\'instant : un doji peut apparaître les prochains jours.</p>';
   if(!rep.length)h+='<div class="vide">Aucune action en repli pour ce filtre.</div>';
   groupes(rep.slice().sort(function(a,b){return a.p20-b.p20}),function(x){return x.c}).forEach(function(g){h+='<h3>'+g[0]+' <span class="n">'+g[1].length+'</span></h3><ul class="liste">'+g[1].map(ligneRepli).join("")+'</ul>'});
@@ -1219,7 +1263,7 @@ function cartePos(r){
   var p=r.p,v=r.v,d=p.dev,e=v?etatPos(p,v):null,k=cours(p.code),h='<article class="pos"><header><div class="id"><a class="nom" href="'+yahoo(p.code)+'" target="_blank" rel="noopener">'+esc(p.nom||NOM(p.code))+'</a><span class="tick">'+esc(p.tick||TICK(p.code))+'</span></div>';
   if(v&&!v.noFx)h+='<div class="px"><b>'+eur(v.value)+'</b><small class="'+cl(v.latent)+'">'+eurS(v.latent)+" ("+pc(v.latentPct)+')</small></div>';
   else h+='<div class="px"><b>—</b><small>'+(v?"Taux EUR/USD manquant":"Cours à saisir")+'</small></div>';
-  h+='</header>';
+  h+='</header>'+evtChips(p.code);
   if(e)h+='<div><span class="etat '+e+'">'+ICS[e]+(e==="ko"?"Stop atteint à la clôture":"Objectif atteint à la clôture")+'</span></div>';
   if(v&&p.stop!=null&&p.obj!=null)h+=jauge({stop:p.stop,obj:p.obj,prix:v.nat,achat:p.pruNat,dv:d,aria:"Stop "+nf(p.stop)+" "+d+", achat "+nf(p.pruNat)+" "+d+", cours "+nf(v.nat)+" "+d+", objectif "+nf(p.obj)+" "+d});
   h+='<dl class="faits"><div><dt>Quantité</dt><dd>'+nf(p.qty,p.qty%1?2:0)+'</dd></div><div><dt>Prix de revient</dt><dd>'+eur(p.pru)+(d==="$"?'<small>'+nf(p.pruNat)+' $ sur ProRealTime</small>':"")+'</dd></div>';
@@ -1276,7 +1320,7 @@ var VUES={apercu:vueApercu,signaux:vueSignaux,portefeuille:vuePortefeuille,perfo
 /* navigation */
 function chrome(){
   var nav=TABS.map(function(t){return '<button type="button" data-act="aller" data-t="'+t[0]+'">'+IC[t[0]]+'<span>'+t[1]+'</span></button>'}).join("");
-  $("#rail").innerHTML='<div class="brand">'+MARQUE+'<span>Scanner Heikin Ashi</span></div><nav aria-label="Sections">'+nav+'</nav><div class="bas"><span>'+D.n+' actions analysées'+(D.total>D.n?' sur '+D.total:'')+'</span>'+(D.taux?'<span>1 € = '+nf(D.taux,4)+' $</span>':'')+'<button type="button" class="lien" data-act="theme" id="theme">Thème : auto</button></div>';
+  $("#rail").innerHTML='<div class="brand">'+MARQUE+'<span>Scanner Heikin Ashi</span></div><nav aria-label="Sections">'+nav+'</nav><div class="bas"><span>'+D.n+' actions analysées'+(D.total>D.n?' sur '+D.total:'')+'</span>'+(D.evt_n?'<span>Annonces connues pour '+D.evt_n+' actions</span>':'')+(D.taux?'<span>1 € = '+nf(D.taux,4)+' $</span>':'')+'<button type="button" class="lien" data-act="theme" id="theme">Thème : auto</button></div>';
   $("#tabbar").innerHTML=nav;
 }
 function marquerNav(){$$("[data-act=aller]").forEach(function(b){if(b.getAttribute("data-t")===S.tab)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})}
@@ -1545,18 +1589,98 @@ def _num(v, d=4):
     return round(v, d) if np.isfinite(v) else None
 
 
+def _iso(v):
+    try:
+        if v is None:
+            return None
+        if hasattr(v, "date") and callable(v.date):
+            v = v.date()
+        return v.isoformat() if isinstance(v, dt.date) else str(v)[:10]
+    except Exception:
+        return None
+
+
+def _evenement(code):
+    """Prochaine publication de résultats et prochaine date de détachement de dividende selon Yahoo.
+    None = information indisponible ; {} = rien d'annoncé."""
+    try:
+        import yfinance as yf
+        cal = yf.Ticker(code).calendar
+    except Exception:
+        return None
+    if not isinstance(cal, dict):
+        return None
+    auj = dt.date.today().isoformat()
+    res = cal.get("Earnings Date")
+    res = list(res) if isinstance(res, (list, tuple)) else [res]
+    res = sorted(x for x in (_iso(v) for v in res) if x and x >= auj)
+    div = _iso(cal.get("Ex-Dividend Date"))
+    div = div if div and div >= auj else None
+    return {"res": res[0] if res else None, "div": div} if (res or div) else {}
+
+
+def evenements(codes, demo=False, budget=200):
+    """Annonces à venir, action par action (au mieux : s'arrête au bout de `budget` secondes).
+    Renvoie ({code: {res, div}}, nombre d'actions pour lesquelles Yahoo a répondu)."""
+    if demo:
+        auj = dt.date.today()
+        evt = {}
+        for k, c in enumerate(codes):
+            e = {}
+            if k % 7 == 0:
+                e["res"] = (auj + dt.timedelta(days=k % 30)).isoformat()
+            if k % 5 == 0:
+                e["div"] = (auj + dt.timedelta(days=(k * 3) % 40)).isoformat()
+            if e:
+                evt[c] = {"res": e.get("res"), "div": e.get("div")}
+        return evt, len(codes)
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    debut, evt, connus = time.time(), {}, 0
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        for i in range(0, len(codes), 30):
+            if time.time() - debut > budget:
+                break
+            lot = codes[i:i + 30]
+            for code, r in zip(lot, ex.map(_evenement, lot)):
+                if r is None:
+                    continue
+                connus += 1
+                if r:
+                    evt[code] = r
+    return evt, connus
+
+
 def construire_donnees(donnees, zones, demo, taux=None):
     """Toutes les données affichées par la page (le calcul reste ici, l'affichage se fait dans le navigateur)."""
-    signaux, repli, cours = [], [], {}
+    signaux, repli, cours, histo = [], [], {}, []
     for code, df in donnees.items():
         cours[code] = [_num(df.Close.iloc[-1]), _num(df.Close.iloc[-2]), f"{df.index[-1]:%d/%m}"]
         a = analyser(df)
         d = a.iloc[-1]
+        # signaux des 4 séances précédentes et ce qui s'est passé depuis (stop ou objectif touché en premier)
+        for i in range(max(0, len(df) - 5), len(df) - 1):
+            if not a.signal.iloc[i]:
+                continue
+            cl = df.Close.iloc[i]
+            niv = niveaux(cl, df.Low.iloc[i], a.mm50.iloc[i])
+            etat = "cours"
+            for j in range(i + 1, len(df)):
+                if df.Low.iloc[j] <= niv["stop"]:
+                    etat = "stop"
+                    break
+                if df.High.iloc[j] >= niv["objectif"]:
+                    etat = "objectif"
+                    break
+            histo.append({"c": code, "d": f"{df.index[i]:%Y-%m-%d}", "k": _num(cl), "stop": _num(niv["stop"]),
+                          "obj": _num(niv["objectif"]), "now": _num(df.Close.iloc[-1]),
+                          "since": _num((df.Close.iloc[-1] / cl - 1) * 100, 2), "etat": etat})
         if not d.repli:
             continue
         fiche = {"c": code, "p20": _num((df.Close.iloc[-1] / df.Close.iloc[-21] - 1) * 100, 2),
                  "ecart": _num(d.ecart, 2), "j": int(d.jours_sous), "h": _num(d.hausse_avant, 1)}
         if d.signal:
+            fiche["nv"] = bool(not a.signal.iloc[-5:-1].any())
             n = niveaux(df.Close.iloc[-1], df.Low.iloc[-1], d.mm50)
             fiche.update({"stop": _num(n["stop"]), "obj": _num(n["objectif"]), "risque": _num(n["risque_pct"], 2),
                           "gain": _num(n["gain_pct"], 2), "ratio": _num(n["ratio"], 2) or 0, "verdict": n["verdict"]})
@@ -1567,7 +1691,11 @@ def construire_donnees(donnees, zones, demo, taux=None):
     top = [{"c": c, "cours": _num(cl, 2), "perf": _num(p, 2), "date": f"{d:%d/%m}", "sig": c in codes_signal}
            for c, z, cl, p, d in classement_hausses(donnees, zones)]
     derniere = max(df.index[-1] for df in donnees.values())
-    return {"maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
+    prioritaires = [s["c"] for s in signaux] + [r["c"] for r in repli] + [t["c"] for t in top]
+    ordre = list(dict.fromkeys(prioritaires + sorted(donnees)))
+    evt, evt_n = evenements(ordre, demo)
+    DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
+    return {"evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
             "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
@@ -1604,6 +1732,9 @@ def main():
         print(f"VERIFICATION : rattrapage des bougies en retard : {DIAG['retard_avant']} avant, "
               f"{DIAG.get('retard_apres_jour', '?')} après nouvelle demande, {DIAG['retard_apres']} après reconstitution horaire "
               f"({DIAG.get('reconstruites', 0)} reconstituée(s))")
+    if "evt_n" in DIAG:
+        print(f"VERIFICATION : annonces (résultats, dividendes) : Yahoo a répondu pour {DIAG['evt_n']} actions sur {DIAG['evt_total']}, "
+              f"{DIAG['evt_avec']} ont une annonce dans les semaines à venir")
     for k, v in DIAG.items():
         if k.startswith("SJM_"):
             print(f"VERIFICATION : SJM téléchargé ({k[4:]}) : {v}")
