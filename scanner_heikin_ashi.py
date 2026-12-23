@@ -8,6 +8,7 @@ Utilisation  : python scanner_heikin_ashi.py          (cours réels, Yahoo Finan
 Résultat     : tableau_de_bord.html (à ouvrir dans un navigateur)
 """
 import sys
+import json
 import html
 from urllib.parse import quote
 import datetime as dt
@@ -721,6 +722,24 @@ def niveaux(cours, plus_bas, mm50):
             "gain_pct": gain / cours * 100, "ratio": ratio, "verdict": verdict}
 
 
+def devise(code):
+    """Devise de cotation affichée par Yahoo (et par ProRealTime) : € pour Paris, $ pour les actions américaines."""
+    return "€" if code.endswith(".PA") else "$"
+
+
+def taux_eurusd(demo=False):
+    """Dollars pour 1 euro (dernière clôture Yahoo), ou None si indisponible. Sert aux équivalents en euros."""
+    if demo:
+        return 1.10
+    try:
+        import yfinance as yf
+        h = yf.download("EURUSD=X", period="5d", interval="1d", progress=False, auto_adjust=True)
+        v = float(np.ravel(h["Close"].dropna().values)[-1])
+        return v if 0.5 < v < 2 else None
+    except Exception:
+        return None
+
+
 def telecharger(codes):
     try:
         import yfinance as yf
@@ -820,7 +839,12 @@ svg{display:block;margin:8px 0 10px}.up{stroke:var(--up);fill:var(--up)}.dn{stro
 .ligne:first-child{border-top:0}.rang{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600}
 .ligne .id{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 h3{font-size:14px;margin:18px 0 8px;display:flex;align-items:center;gap:8px;color:var(--muted)}
-.niv{flex-basis:100%;font-size:13px}.rr{white-space:nowrap;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--chip)}.rr.ok{color:var(--up)}.rr.ko{color:var(--down)}.rr.mid{color:var(--warn)}
+[hidden]{display:none!important}
+.eur{color:var(--muted)}.achat{flex-basis:100%;margin-top:6px}.achat .form{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:8px}
+.lbl{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}.u{padding-bottom:8px;color:var(--muted)}
+.achat input,.achat select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);width:104px;max-width:100%;box-sizing:border-box}.achat .taux{width:86px}
+.achat select{width:auto}.res{font-size:13px;margin-top:6px}.res small{color:var(--muted)}
+.niv{flex-basis:100%;font-size:13px}.rr{white-space:nowrap;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--chip)}.rr.ok{color:var(--up)}.rr.ko{color:var(--down)}.rr.mid{color:var(--warn)}.rr.msg{white-space:normal;display:inline-block;border-radius:10px}
 .detail{flex-basis:100%;font-size:12px;color:var(--warn)}
 .nums{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.nums b{display:block}.ligne .actions{grid-column:1 / -1}
 @media (min-width:760px){.ligne{grid-template-columns:30px minmax(0,1fr) 120px auto}.ligne .actions{grid-column:auto}}
@@ -850,7 +874,84 @@ q.addEventListener('input',function(){
 """
 
 
-def construire_rapport(donnees, zones, demo):
+JS_ACHATS = r"""
+(function(){
+var CLE="achats_heikin_ashi_v1";
+function lire(){try{return JSON.parse(localStorage.getItem(CLE)||"{}")}catch(e){return {}}}
+function ecrire(o){try{localStorage.setItem(CLE,JSON.stringify(o));return true}catch(e){return false}}
+function f2(v){return Number(v).toFixed(2)}
+function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
+function verdict(r){return r>=2?["favorable","ok"]:(r>=1?["moyen","mid"]:["défavorable","ko"])}
+function eur(v,dev,tx){tx=tx||window.TAUX;return(dev==="$"&&tx)?" (≈ "+f2(v/tx)+" €)":""}
+function jj(iso){return iso?iso.slice(8,10)+"/"+iso.slice(5,7):""}
+function rr(cl,txt){return '<span class="rr '+cl+'">'+txt+'</span>'}
+function texte(a){
+  var t="Acheté à <b>"+f2(a.achat)+" "+a.dev+"</b>"+eur(a.achat,a.dev,a.taux)+". ";
+  if(a.achat<=a.stop)return t+rr("ko msg","Ton prix est au niveau du stop ou en dessous : le stop est déjà atteint.");
+  if(a.achat>=a.obj)return t+rr("mid msg","Ton prix est au niveau de l'objectif ou au-dessus : il ne reste plus de gain visé.");
+  var risque=(a.achat-a.stop)/a.achat*100,gain=(a.obj-a.achat)/a.achat*100,r=gain/risque,v=verdict(r);
+  return t+"Stop <b>"+f2(a.stop)+" "+a.dev+"</b> (−"+risque.toFixed(1)+" %) · Objectif <b>"+f2(a.obj)+" "+a.dev+"</b> (+"+gain.toFixed(1)+" %) · Gain/risque "+rr(v[1],r.toFixed(1)+" · "+v[0]);
+}
+function majBloc(bloc,s){
+  var res=bloc.querySelector(".res");
+  if(!s){res.innerHTML="";bloc.querySelector(".ouvrir").textContent="J'ai acheté cette action";return}
+  res.innerHTML=texte(s)+"<br><small>Les niveaux du stop et de l'objectif ne changent pas : seuls les pourcentages et le rapport sont recalculés à ton prix.</small>";
+  bloc.querySelector(".ouvrir").textContent="Modifier mon achat";
+  var px=bloc.querySelector(".px");if(px&&s.saisi)px.value=s.saisi;
+  var d=bloc.querySelector(".dev");if(d&&s.devSaisie)d.value=s.devSaisie;
+}
+function valider(bloc){
+  var D=bloc.dataset,res=bloc.querySelector(".res"),px=parseFloat(String(bloc.querySelector(".px").value).replace(",","."));
+  if(!(px>0)){res.textContent="Entre le prix payé (un nombre positif).";return}
+  var sel=bloc.querySelector(".dev"),devSaisie=sel?sel.value:D.dev,taux=null,nat=px;
+  if(sel&&devSaisie==="€"&&D.dev==="$"){
+    taux=parseFloat(String(bloc.querySelector(".taux").value).replace(",","."));
+    if(!(taux>0)){res.textContent="Entre un taux EUR/USD valide (par exemple 1.08).";return}
+    nat=px*taux;
+  }
+  var a={code:D.code,nom:D.nom,tick:D.tick,dev:D.dev,achat:nat,saisi:px,devSaisie:devSaisie,taux:taux,stop:+D.stop,obj:+D.obj,date:(new Date()).toISOString().slice(0,10)};
+  var o=lire();o[D.code]=a;var ok=ecrire(o);
+  majBloc(bloc,a);
+  if(!ok)res.innerHTML+="<br><b>Impossible d'enregistrer sur cet appareil</b> (navigation privée ?).";
+  rendre();
+}
+function ligneAchat(c,a){
+  var k=(window.COURS||{})[c],suite="";
+  if(k){
+    var cl=k[0],evo=(cl/a.achat-1)*100,st;
+    if(cl<=a.stop)st=rr("ko","Stop atteint à la clôture");
+    else if(cl>=a.obj)st=rr("ok","Objectif atteint à la clôture");
+    else st="Stop à "+((cl-a.stop)/cl*100).toFixed(1)+" % sous le cours · objectif à +"+((a.obj-cl)/cl*100).toFixed(1)+" %";
+    suite='<span class="niv">Dernier cours <b>'+f2(cl)+" "+a.dev+"</b>"+eur(cl,a.dev)+" (clôture du "+k[1]+") : <b>"+(evo>=0?"+":"−")+Math.abs(evo).toFixed(1)+' %</b> depuis ton achat</span><span class="niv">'+st+"</span>";
+  }
+  return '<li class="ligne"><span class="rang">•</span><div class="id"><a class="nom" href="https://fr.finance.yahoo.com/quote/'+encodeURIComponent(c)+'" target="_blank" rel="noopener">'+esc(a.nom)+'</a><span class="tick">'+esc(a.tick)+"</span>"
+    +'<span class="detail">Acheté à '+f2(a.achat)+" "+a.dev+eur(a.achat,a.dev,a.taux)+" le "+jj(a.date)+" · stop "+f2(a.stop)+" "+a.dev+" · objectif "+f2(a.obj)+" "+a.dev+"</span>"+suite+"</div>"
+    +'<div class="nums"></div><div class="actions"><button type="button" class="btn copier" data-ticker="'+esc(a.tick)+'">Copier le ticker</button> <button type="button" class="btn retirer" data-code="'+esc(c)+'">Retirer</button></div></li>';
+}
+function rendre(){
+  var o=lire(),codes=Object.keys(o),sec=document.getElementById("achats"),nav=document.getElementById("nav-achats");
+  sec.hidden=!codes.length;nav.hidden=!codes.length;
+  document.getElementById("nb-achats").textContent=codes.length;document.getElementById("nb-nav").textContent=codes.length;
+  document.getElementById("liste-achats").innerHTML=codes.map(function(c){return ligneAchat(c,o[c])}).join("");
+}
+document.addEventListener("click",function(e){
+  var b=e.target.closest("button");if(!b)return;
+  var bloc=b.closest(".achat");
+  if(bloc&&b.classList.contains("ouvrir")){var f=bloc.querySelector(".form");f.hidden=!f.hidden;return}
+  if(bloc&&b.classList.contains("valider")){valider(bloc);return}
+  if(b.classList.contains("retirer")){
+    var o=lire();delete o[b.dataset.code];ecrire(o);
+    var x=document.querySelector('.achat[data-code="'+b.dataset.code+'"]');if(x)majBloc(x,null);
+    rendre();
+  }
+});
+document.querySelectorAll(".achat").forEach(function(b){var s=lire()[b.dataset.code];if(s)majBloc(b,s)});
+rendre();
+})();
+"""
+
+
+def construire_rapport(donnees, zones, demo, taux=None):
     signaux, surveiller, passes = [], [], []
     for code, df in donnees.items():
         a = analyser(df)
@@ -895,10 +996,30 @@ def construire_rapport(donnees, zones, demo):
                 f'<div class="id"><a class="nom" href="https://fr.finance.yahoo.com/quote/{quote(code)}" target="_blank" '
                 f'rel="noopener">{nom}</a><span class="tick">{html.escape(ticker_prt(code))}</span>'
                 f'<span class="badge">{zone}</span>{signal}</div>'
-                f'<div class="nums"><b>{cours:.2f}</b>{pill(perf)}</div>{actions(code)}</li>')
+                f'<div class="nums"><b>{cours:.2f} {devise(code)}</b>{pill(perf)}</div>{actions(code)}</li>')
 
     def indice(zone):
         return "Euronext Paris" if "Euronext" in zone else ("S&P 500" if "S&P" in zone else "Nasdaq")
+
+    def achat_html(code, n, dv):
+        """Petit formulaire : prix réellement payé (en € ou en $) -> stop/objectif/gain-risque recalculés."""
+        choix = ""
+        if dv == "$" and taux:
+            choix = ('<select class="dev" aria-label="Devise du prix payé"><option value="€">€</option>'
+                     '<option value="$">$</option></select>'
+                     f'<label class="lbl">Taux (1 € = … $)<input class="taux" type="number" step="any" '
+                     f'inputmode="decimal" value="{taux:.4f}"></label>')
+        else:
+            choix = f'<span class="u">{dv}</span>'
+        return (f'<div class="achat" data-code="{html.escape(code, quote=True)}" '
+                f'data-nom="{html.escape(NOMS.get(code, code), quote=True)}" '
+                f'data-tick="{html.escape(ticker_prt(code), quote=True)}" data-dev="{dv}" '
+                f'data-stop="{n["stop"]:.4f}" data-obj="{n["objectif"]:.4f}">'
+                f'<button type="button" class="btn ouvrir">J\'ai acheté cette action</button>'
+                f'<div class="form" hidden><label class="lbl">Prix payé par action'
+                f'<input class="px" type="number" step="any" inputmode="decimal" placeholder="ex. 120.50"></label>{choix}'
+                f'<button type="button" class="btn valider">Calculer et enregistrer</button></div>'
+                f'<div class="res" aria-live="polite"></div></div>')
 
     def ligne_action(rang, x, avec_niveaux=False):
         code, zone, cours, perf, date, a = x
@@ -908,15 +1029,20 @@ def construire_rapport(donnees, zones, demo):
         if avec_niveaux:
             n = niveaux(cours, donnees[code].Low.iloc[-1], d.mm50)
             cl = {"favorable": "ok", "moyen": "mid", "défavorable": "ko"}.get(n["verdict"], "mid")
-            niv = (f'<span class="niv">Stop <b>{n["stop"]:.2f}</b> (−{n["risque_pct"]:.1f} %) · '
-                   f'Objectif <b>{n["objectif"]:.2f}</b> (+{n["gain_pct"]:.1f} %) · '
+            dv = devise(code)
+            niv = (f'<span class="niv">Stop <b>{n["stop"]:.2f} {dv}</b> (−{n["risque_pct"]:.1f} %) · '
+                   f'Objectif <b>{n["objectif"]:.2f} {dv}</b> (+{n["gain_pct"]:.1f} %) · '
                    f'Gain/risque <span class="rr {cl}">{n["ratio"]:.1f} · {n["verdict"]}</span></span>')
+            if taux and dv == "$":
+                niv += (f'<span class="niv eur">En euros (1 € = {taux:.4f} $) : cours ≈ {cours/taux:.2f} € · '
+                        f'stop ≈ {n["stop"]/taux:.2f} € · objectif ≈ {n["objectif"]/taux:.2f} €</span>')
+            niv += achat_html(code, n, dv)
         return (f'<li class="ligne" data-s="{recherche(code)}"><span class="rang">{rang}</span>'
                 f'<div class="id"><a class="nom" href="https://fr.finance.yahoo.com/quote/{quote(code)}" target="_blank" '
                 f'rel="noopener">{nom}</a><span class="tick">{html.escape(ticker_prt(code))}</span>'
                 f'{"<span class=badge>" + zone + "</span>" if "+" in zone else ""}'
                 f'<span class="detail">Sous la MM50 depuis {int(d.jours_sous)} séance(s) ({d.ecart:+.1f} %)</span>{niv}</div>'
-                f'<div class="nums"><b>{cours:.2f}</b>{pill(perf)}</div>{actions(code)}</li>')
+                f'<div class="nums"><b>{cours:.2f} {devise(code)}</b>{pill(perf)}</div>{actions(code)}</li>')
 
     def bloc_liste(liste, vide, avec_niveaux=False):
         """Liste par indice boursier ; dans chaque indice, les plus fortes baisses sur 20 séances d'abord."""
@@ -941,6 +1067,9 @@ def construire_rapport(donnees, zones, demo):
     else:
         test = '<div class="vide">Aucun signal passé exploitable.</div>'
 
+    cours_json = json.dumps({c: [round(float(df.Close.iloc[-1]), 4), f"{df.index[-1]:%d/%m}"]
+                             for c, df in donnees.items()}).replace("<", "\\u003c")
+    taux_json = json.dumps(taux)
     alerte = '<div class="demo">MODE DÉMO : cours FICTIFS, ne pas utiliser pour investir.</div>' if demo else ""
     maj = dt.datetime.now(ZoneInfo("Europe/Paris"))
     bloc_top = (f'<ol class="liste" style="margin:0;padding:0">' + "".join(ligne_top(i, l) for i, l in enumerate(top, 1)) + '</ol>') \
@@ -952,10 +1081,14 @@ def construire_rapport(donnees, zones, demo):
 <div class="titre"><h1>Scanner Heikin Ashi</h1>
 <span class="maj">{len(donnees)} actions analysées · mis à jour le {maj:%d/%m/%Y à %H:%M} (Paris)</span></div>
 <div class="outils"><input id="q" type="search" placeholder="Filtrer les actions affichées (nom ou ticker)" aria-label="Filtrer les actions affichées"></div></div></header>
-<div class="barre"><div class="wrap"><nav class="nav" aria-label="Sections"><a href="#signaux">Signaux <b>{len(signaux)}</b></a>
+<div class="barre"><div class="wrap"><nav class="nav" aria-label="Sections"><a href="#achats" id="nav-achats" hidden>Mes achats <b id="nb-nav">0</b></a><a href="#signaux">Signaux <b>{len(signaux)}</b></a>
 <a href="#surveiller">En repli <b>{nb_surveiller}</b></a><a href="#hausses">Hausses de la veille</a>
 <a href="#test">Test passé</a></nav></div></div>
 <main class="wrap">{alerte}
+<section id="achats" hidden><h2>Mes achats <span class="cnt" id="nb-achats">0</span></h2>
+<p class="aide">Enregistrés sur cet appareil uniquement (dans le navigateur de ce téléphone ou de cet ordinateur).
+Le dernier cours est la clôture de la dernière séance, pas un cours en direct. Les cours sont en devise de cotation
+(les mêmes qu'affiche ProRealTime) : $ pour les actions américaines, € pour Paris.</p><ol class="liste" id="liste-achats"></ol></section>
 <section id="signaux"><h2>Signaux : doji pendant le repli <span class="cnt">{len(signaux)}</span></h2>
 <p class="aide">Action en tendance haussière depuis plusieurs semaines, repassée sous la MM50, avec une bougie Heikin Ashi doji à la dernière séance.
 Classées par indice, puis par baisse sur 20 séances (la plus forte en premier) ; le pourcentage affiché est la variation sur ces 20 séances.<br>Stop = 0,5 % sous le plus bas du doji · objectif = retour sur la MM50 · gain/risque = gain visé ÷ perte maximale (favorable à partir de 2, défavorable sous 1). Repère de calcul, pas une prévision.</p>
@@ -969,7 +1102,8 @@ Classées par indice, puis par baisse sur 20 séances.</p>
 <section id="test"><h2>Test sur le passé</h2>{test}</section>
 </main><footer class="wrap">Outil d'aide à l'analyse, pas un conseil en investissement. Le passé ne préjuge pas de l'avenir.
 L'éligibilité au PEA est à vérifier auprès de votre courtier.</footer>
-<script>{JS}</script></body></html>"""
+<script>window.COURS={cours_json};window.TAUX={taux_json};</script>
+<script>{JS}{JS_ACHATS}</script></body></html>"""
 
 
 def main():
@@ -979,7 +1113,8 @@ def main():
     if not donnees:
         sys.exit("Aucune donnée reçue : vérifiez la connexion ou mettez yfinance à jour.")
     sortie = Path("tableau_de_bord.html").resolve()
-    sortie.write_text(construire_rapport(donnees, zones, demo), encoding="utf-8")
+    taux = taux_eurusd(demo)
+    sortie.write_text(construire_rapport(donnees, zones, demo, taux), encoding="utf-8")
     print(f"Tableau de bord créé : {sortie}")
     if "--sans-ouvrir" not in sys.argv:
         webbrowser.open(sortie.as_uri())

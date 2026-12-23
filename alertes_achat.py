@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import quote
 
-from scanner_heikin_ashi import analyser, telecharger, niveaux, ZONES, NOMS, SEMAINES_TENDANCE, ticker_prt
+from scanner_heikin_ashi import analyser, telecharger, niveaux, devise, taux_eurusd, ZONES, NOMS, SEMAINES_TENDANCE, ticker_prt
 
 SERVEUR = "https://ntfy.sh/"
 FICHIER_ETAT = Path("etat_alertes.json")
@@ -52,15 +52,19 @@ def trouver_signaux(donnees):
     return sorted(trouves, key=lambda x: -x[3].hausse_avant)
 
 
-def message(code, date, cours, d, n):
+def message(code, date, cours, d, n, taux=None):
     nom = NOMS.get(code, code)
+    dv = devise(code)
     titre = f"Doji en repli : {nom} ({ticker_prt(code)})"
     texte = (f"Bougie doji du {date:%d/%m} sous la MM50 ({d.ecart:+.1f} %), "
              f"{int(d.jours_sous)} séance(s) sous la MM50.\n"
              f"Avant le repli : {d.hausse_avant:+.0f} % sur {SEMAINES_TENDANCE} semaines.\n"
-             f"Clôture {cours:.2f} · {ZONES.get(code, '')}\n"
-             f"Stop {n['stop']:.2f} (−{n['risque_pct']:.1f} %) · Objectif MM50 {n['objectif']:.2f} (+{n['gain_pct']:.1f} %)\n"
+             f"Clôture {cours:.2f} {dv} · {ZONES.get(code, '')}\n"
+             f"Stop {n['stop']:.2f} {dv} (−{n['risque_pct']:.1f} %) · Objectif MM50 {n['objectif']:.2f} {dv} (+{n['gain_pct']:.1f} %)\n"
              f"Gain/risque {n['ratio']:.1f} : {n['verdict']}")
+    if taux and dv == "$":
+        texte += (f"\nEn euros (1 € = {taux:.4f} $) : cours ≈ {cours / taux:.2f} € · stop ≈ {n['stop'] / taux:.2f} € "
+                  f"· objectif ≈ {n['objectif'] / taux:.2f} €")
     return titre, texte, "https://fr.finance.yahoo.com/quote/" + quote(code)
 
 
@@ -79,6 +83,7 @@ def main():
         sys.exit("Aucune donnée reçue : Yahoo Finance n'a rien renvoyé.")
     signaux = trouver_signaux(donnees)
     etat = charger_etat()
+    taux = taux_eurusd() if signaux else None
     nouveaux = []
     for code, date, cours, d, n in signaux:
         cle = f"{code}|{date}"
@@ -88,7 +93,7 @@ def main():
     print(f"{len(donnees)} actions analysées, {len(signaux)} signal(aux) à la dernière séance, "
           f"{len(nouveaux)} nouveau(x).")
     for cle, code, date, cours, d, n in nouveaux:
-        titre, texte, lien = message(code, date, cours, d, n)
+        titre, texte, lien = message(code, date, cours, d, n, taux)
         print(f"- {titre} | {texte.splitlines()[0]}")
         if simulation:
             continue
