@@ -777,17 +777,20 @@ CSS = r""":root{color-scheme:light;
 --page:#f3f5f8;--surface:#fff;--ink:#101828;--ink2:#5b6676;--line:#e3e7ed;--chip:#edf0f4;
 --accent:#1b64be;--accent-ink:#fff;--accent-soft:#e8f0fb;
 --gain:#006c10;--gain-fill:#0aac23;--loss:#b3282a;--loss-fill:#dc3c3d;--doji:#9a5d00;--doji-fill:#f2a600;
---s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--other:#9aa3b0}
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--other:#9aa3b0;
+--er-bg:#e4edfb;--er-ink:#174f9c;--er-solid:#1f5fbf;--er-on:#fff;--ed-bg:#dff3ea;--ed-ink:#0a6a4d;--ed-solid:#0b7a55;--ed-on:#fff}
 @media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;
 --page:#0b0f14;--surface:#151b23;--ink:#e8edf3;--ink2:#94a0b1;--line:#252e39;--chip:#1d2631;
 --accent:#6aabf1;--accent-ink:#0b0f14;--accent-soft:#17263a;
 --gain:#53c556;--gain-fill:#0aac23;--loss:#f0705f;--loss-fill:#eb6263;--doji:#f0b04a;--doji-fill:#d28e05;
---s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--other:#5f6b7a}}
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--other:#5f6b7a;
+--er-bg:#1b2f4b;--er-ink:#9cc8ff;--er-solid:#6aabf1;--er-on:#0b0f14;--ed-bg:#143629;--ed-ink:#7fdcb9;--ed-solid:#4fcf9f;--ed-on:#06231a}}
 :root[data-theme="dark"]{color-scheme:dark;
 --page:#0b0f14;--surface:#151b23;--ink:#e8edf3;--ink2:#94a0b1;--line:#252e39;--chip:#1d2631;
 --accent:#6aabf1;--accent-ink:#0b0f14;--accent-soft:#17263a;
 --gain:#53c556;--gain-fill:#0aac23;--loss:#f0705f;--loss-fill:#eb6263;--doji:#f0b04a;--doji-fill:#d28e05;
---s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--other:#5f6b7a}
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--other:#5f6b7a;
+--er-bg:#1b2f4b;--er-ink:#9cc8ff;--er-solid:#6aabf1;--er-on:#0b0f14;--ed-bg:#143629;--ed-ink:#7fdcb9;--ed-solid:#4fcf9f;--ed-on:#06231a}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 ui-sans-serif,-apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
@@ -948,9 +951,13 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .note{font-size:12.5px;color:var(--ink2);margin-top:28px;max-width:80ch}
 @media (prefers-reduced-motion:no-preference){.btn{transition:background-color .12s}}
 .evts{display:flex;flex-wrap:wrap;gap:6px}
-.evt{display:inline-flex;align-items:center;gap:5px;font-size:12px;border-radius:999px;padding:2px 9px;background:var(--chip);color:var(--ink2)}
+.evt{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px;border:1px solid transparent}
 .evt svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.evt.proche{background:color-mix(in srgb,var(--doji-fill) 22%,transparent);color:var(--doji);font-weight:600}
+.evt.r{background:var(--er-bg);color:var(--er-ink);border-color:color-mix(in srgb,var(--er-ink) 30%,transparent)}
+.evt.d{background:var(--ed-bg);color:var(--ed-ink);border-color:color-mix(in srgb,var(--ed-ink) 30%,transparent)}
+.evt.r.proche{background:var(--er-solid);color:var(--er-on);border-color:var(--er-solid)}
+.evt.d.proche{background:var(--ed-solid);color:var(--ed-on);border-color:var(--ed-solid)}
+#maj-bandeau{position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:40;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:8px 10px 8px 14px;font-size:13.5px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 .li .evts{margin-top:4px}
 .faits .large{grid-column:1/-1}
 .tag.new{background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -992,11 +999,11 @@ var ICOIN='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r
 function evtChips(c){
   var e=D.evt&&D.evt[c];if(!e)return "";
   var t0=new Date(today()+"T00:00:00"),o="";
-  function un(iso,ic,lab,tit){
+  function un(iso,ic,lab,tit,k){
     if(!iso)return;var dd=Math.round((new Date(iso+"T00:00:00")-t0)/864e5);if(dd<0||dd>45)return;
-    o+='<span class="evt'+(dd<=7?" proche":"")+'" title="'+esc(tit)+'">'+ic+lab+" "+(dd===0?"aujourd'hui":dd===1?"demain":"dans "+dd+" j")+" ("+iso.slice(8,10)+"/"+iso.slice(5,7)+")</span>"}
-  un(e.res,ICAL,"Résultats","Publication des résultats : le cours peut bouger fortement ce jour-là");
-  un(e.div,ICOIN,"Dividende","Date de détachement du dividende : acheter à partir de cette date ne donne plus droit au dividende, et le cours baisse en général du montant versé");
+    o+='<span class="evt '+k+(dd<=7?" proche":"")+'" title="'+esc(tit)+'">'+ic+lab+" "+(dd===0?"aujourd'hui":dd===1?"demain":"dans "+dd+" j")+" ("+iso.slice(8,10)+"/"+iso.slice(5,7)+")</span>"}
+  un(e.res,ICAL,"Résultats","Publication des résultats : le cours peut bouger fortement ce jour-là","r");
+  un(e.div,ICOIN,"Dividende","Date de détachement du dividende : acheter à partir de cette date ne donne plus droit au dividende, et le cours baisse en général du montant versé","d");
   return o?'<div class="evts">'+o+'</div>':"";
 }
 function taille(s,prix,d){
@@ -1228,7 +1235,7 @@ function cumul(){
   t.forEach(function(x){c+=x.pnl;pts.push({t:new Date(x.dateVente).getTime(),y:c,d:x.dateVente,lab:NOM(x.code)+" "+eurS(x.pnl)})});
   return pts;
 }
-function note(){return '<p class="note">Outil d\'aide à l\'analyse, pas un conseil en investissement. Un signal indique que les règles sont remplies, pas que l\'achat est une bonne idée. Le passé ne préjuge pas de l\'avenir. L\'éligibilité au PEA est à vérifier auprès de ton courtier.</p>'}
+function note(){return '<p class="note">Page mise à jour le '+esc(D.maj)+'. Outil d\'aide à l\'analyse, pas un conseil en investissement. Un signal indique que les règles sont remplies, pas que l\'achat est une bonne idée. Le passé ne préjuge pas de l\'avenir. L\'éligibilité au PEA est à vérifier auprès de ton courtier.</p>'}
 
 function vueSignaux(){
   var h='<div class="tete"><div><h1>Signaux</h1><div class="sous">Clôture du '+esc(D.seance)+'. Tendance haussière sur '+D.sem+' semaines, repli sous la MM50, puis doji Heikin Ashi.</div></div></div>';
@@ -1266,7 +1273,7 @@ function cartePos(r){
   h+='</header>'+evtChips(p.code);
   if(e)h+='<div><span class="etat '+e+'">'+ICS[e]+(e==="ko"?"Stop atteint à la clôture":"Objectif atteint à la clôture")+'</span></div>';
   if(v&&p.stop!=null&&p.obj!=null)h+=jauge({stop:p.stop,obj:p.obj,prix:v.nat,achat:p.pruNat,dv:d,aria:"Stop "+nf(p.stop)+" "+d+", achat "+nf(p.pruNat)+" "+d+", cours "+nf(v.nat)+" "+d+", objectif "+nf(p.obj)+" "+d});
-  h+='<dl class="faits"><div><dt>Quantité</dt><dd>'+nf(p.qty,p.qty%1?2:0)+'</dd></div><div><dt>Prix de revient</dt><dd>'+eur(p.pru)+(d==="$"?'<small>'+nf(p.pruNat)+' $ sur ProRealTime</small>':"")+'</dd></div>';
+  h+='<dl class="faits"><div><dt>Quantité</dt><dd>'+nf(p.qty,p.qty%1?2:0)+'</dd></div><div><dt>Prix de revient</dt><dd>'+eur(p.pru)+(d==="$"?'<small>'+nf(p.pruNat)+' $</small>':"")+'</dd></div>';
   if(v){
     h+='<div><dt>Cours'+(v.manuel?" saisi à la main":" à la clôture du "+esc(v.date))+'</dt><dd>'+nf(v.nat)+" "+d+(d==="$"&&D.taux?'<small>≈ '+eur(v.nat/D.taux)+'</small>':"")+'</dd></div>';
     h+='<div><dt>Sur la séance</dt><dd class="'+(v.dayPct!=null?cl(v.dayPct):"")+'">'+(v.dayPct!=null?pc(v.dayPct)+(v.day!=null&&!v.noFx?'<small>'+eurS(v.day)+'</small>':""):"—")+'</dd></div>';
@@ -1474,6 +1481,17 @@ function dlgInit(){
 }
 chrome();majTheme();
 window.addEventListener("hashchange",route);
+function verifierMaj(){
+  if(location.protocol.indexOf("http")!==0||!window.fetch)return;
+  fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
+    var m=t.match(/"maj":"([^"]+)"/);if(!m||m[1]===D.maj||$("#maj-bandeau"))return;
+    var b=document.createElement("div");b.id="maj-bandeau";b.setAttribute("role","status");
+    b.innerHTML='<span>Une version plus récente de la page est disponible.</span><button type="button" class="btn petit pri" id="maj-go">Actualiser</button>';
+    document.body.appendChild(b);
+    $("#maj-go").addEventListener("click",function(){location.replace(location.pathname+"?v="+Date.now()+location.hash)});
+  }).catch(function(){});
+}
+window.verifierMaj=verifierMaj;verifierMaj();
 var lw=innerWidth,rt=null;window.addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(function(){if(Math.abs(innerWidth-lw)>40&&(S.tab==="performance"||S.tab==="apercu")&&!($("#dlg")||{}).open){lw=innerWidth;render()}},200)});
 route();
 })();
@@ -1589,6 +1607,9 @@ def _num(v, d=4):
     return round(v, d) if np.isfinite(v) else None
 
 
+HORIZON_ANNONCES = 45     # jours : annonces affichées (résultats, détachement de dividende)
+
+
 def _iso(v):
     try:
         if v is None:
@@ -1611,11 +1632,12 @@ def _evenement(code):
     if not isinstance(cal, dict):
         return None
     auj = dt.date.today().isoformat()
+    lim = (dt.date.today() + dt.timedelta(days=HORIZON_ANNONCES)).isoformat()      # la page n'affiche que ces jours-là
     res = cal.get("Earnings Date")
     res = list(res) if isinstance(res, (list, tuple)) else [res]
-    res = sorted(x for x in (_iso(v) for v in res) if x and x >= auj)
+    res = sorted(x for x in (_iso(v) for v in res) if x and auj <= x <= lim)
     div = _iso(cal.get("Ex-Dividend Date"))
-    div = div if div and div >= auj else None
+    div = div if div and auj <= div <= lim else None
     return {"res": res[0] if res else None, "div": div} if (res or div) else {}
 
 
@@ -1734,7 +1756,7 @@ def main():
               f"({DIAG.get('reconstruites', 0)} reconstituée(s))")
     if "evt_n" in DIAG:
         print(f"VERIFICATION : annonces (résultats, dividendes) : Yahoo a répondu pour {DIAG['evt_n']} actions sur {DIAG['evt_total']}, "
-              f"{DIAG['evt_avec']} ont une annonce dans les semaines à venir")
+              f"{DIAG['evt_avec']} ont une annonce dans les {HORIZON_ANNONCES} prochains jours")
     for k, v in DIAG.items():
         if k.startswith("SJM_"):
             print(f"VERIFICATION : SJM téléchargé ({k[4:]}) : {v}")
