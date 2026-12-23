@@ -1,0 +1,18 @@
+name: Test sur le passé
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance pandas
+      - run: python backtest.py --notifier
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
