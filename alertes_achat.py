@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Alertes d'achat : action en tendance haussière depuis des semaines, repassée sous la MM50
+"""Alertes d'achat (avec stop et objectif) : action en tendance haussière depuis des semaines, repassée sous la MM50
 (en journalier), qui forme une bougie Heikin Ashi doji = signal d'achat à court terme.
 
 Utilisation : python alertes_achat.py               envoie les alertes (NTFY_TOPIC = nom du sujet ntfy)
@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import quote
 
-from scanner_heikin_ashi import analyser, telecharger, ZONES, NOMS, SEMAINES_TENDANCE, ticker_prt
+from scanner_heikin_ashi import analyser, telecharger, niveaux, ZONES, NOMS, SEMAINES_TENDANCE, ticker_prt
 
 SERVEUR = "https://ntfy.sh/"
 FICHIER_ETAT = Path("etat_alertes.json")
@@ -47,17 +47,20 @@ def trouver_signaux(donnees):
         a = analyser(df)
         d = a.iloc[-1]
         if d.signal:
-            trouves.append((code, df.index[-1].date(), float(df.Close.iloc[-1]), d))
+            cours = float(df.Close.iloc[-1])
+            trouves.append((code, df.index[-1].date(), cours, d, niveaux(cours, float(df.Low.iloc[-1]), float(d.mm50))))
     return sorted(trouves, key=lambda x: -x[3].hausse_avant)
 
 
-def message(code, date, cours, d):
+def message(code, date, cours, d, n):
     nom = NOMS.get(code, code)
     titre = f"Doji en repli : {nom} ({ticker_prt(code)})"
     texte = (f"Bougie doji du {date:%d/%m} sous la MM50 ({d.ecart:+.1f} %), "
              f"{int(d.jours_sous)} séance(s) sous la MM50.\n"
              f"Avant le repli : {d.hausse_avant:+.0f} % sur {SEMAINES_TENDANCE} semaines.\n"
-             f"Clôture {cours:.2f} · {ZONES.get(code, '')}")
+             f"Clôture {cours:.2f} · {ZONES.get(code, '')}\n"
+             f"Stop {n['stop']:.2f} (−{n['risque_pct']:.1f} %) · Objectif MM50 {n['objectif']:.2f} (+{n['gain_pct']:.1f} %)\n"
+             f"Gain/risque {n['ratio']:.1f} : {n['verdict']}")
     return titre, texte, "https://fr.finance.yahoo.com/quote/" + quote(code)
 
 
@@ -77,15 +80,15 @@ def main():
     signaux = trouver_signaux(donnees)
     etat = charger_etat()
     nouveaux = []
-    for code, date, cours, d in signaux:
+    for code, date, cours, d, n in signaux:
         cle = f"{code}|{date}"
         if cle in etat and not simulation:
             continue
-        nouveaux.append((cle, code, date, cours, d))
+        nouveaux.append((cle, code, date, cours, d, n))
     print(f"{len(donnees)} actions analysées, {len(signaux)} signal(aux) à la dernière séance, "
           f"{len(nouveaux)} nouveau(x).")
-    for cle, code, date, cours, d in nouveaux:
-        titre, texte, lien = message(code, date, cours, d)
+    for cle, code, date, cours, d, n in nouveaux:
+        titre, texte, lien = message(code, date, cours, d, n)
         print(f"- {titre} | {texte.splitlines()[0]}")
         if simulation:
             continue

@@ -22,6 +22,7 @@ import pandas as pd
 SEUIL_DOJI = 0.10        # corps HA <= 10 % de l'amplitude de la bougie
 SEMAINES_TENDANCE = 6    # « plusieurs semaines » de tendance haussière avant le repli
 PART_AU_DESSUS = 0.80    # part des séances passées au-dessus de la MM50 pendant cette période
+STOP_MARGE = 0.005       # le stop est placé 0,5 % sous le plus bas de la bougie doji
 DUREE_MAX_REPLI = 15     # séances maximum passées sous la MM50 (au-delà, le repli est trop long)
 HORIZON_TEST = 20        # test historique : performance 20 séances après le signal
 HISTORIQUE = "3y"
@@ -709,6 +710,17 @@ def analyser(df):
     return ha
 
 
+def niveaux(cours, plus_bas, mm50):
+    """Stop sous le plus bas du doji, objectif = retour sur la MM50, rapport gain/risque.
+    Les niveaux se calculent sur la clôture du signal ; l'achat réel se fera à un prix un peu différent."""
+    stop = plus_bas * (1 - STOP_MARGE)
+    risque, gain = cours - stop, mm50 - cours
+    ratio = gain / risque if risque > 0 else float("nan")
+    verdict = ("favorable" if ratio >= 2 else "moyen" if ratio >= 1 else "défavorable") if ratio == ratio else "?"
+    return {"stop": stop, "objectif": mm50, "risque_pct": risque / cours * 100,
+            "gain_pct": gain / cours * 100, "ratio": ratio, "verdict": verdict}
+
+
 def telecharger(codes):
     try:
         import yfinance as yf
@@ -808,6 +820,7 @@ svg{display:block;margin:8px 0 10px}.up{stroke:var(--up);fill:var(--up)}.dn{stro
 .ligne:first-child{border-top:0}.rang{color:var(--muted);font-variant-numeric:tabular-nums;font-weight:600}
 .ligne .id{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 h3{font-size:14px;margin:18px 0 8px;display:flex;align-items:center;gap:8px;color:var(--muted)}
+.niv{flex-basis:100%;font-size:13px}.rr{white-space:nowrap;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--chip)}.rr.ok{color:var(--up)}.rr.ko{color:var(--down)}.rr.mid{color:var(--warn)}
 .detail{flex-basis:100%;font-size:12px;color:var(--warn)}
 .nums{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}.nums b{display:block}.ligne .actions{grid-column:1 / -1}
 @media (min-width:760px){.ligne{grid-template-columns:30px minmax(0,1fr) 120px auto}.ligne .actions{grid-column:auto}}
@@ -887,18 +900,25 @@ def construire_rapport(donnees, zones, demo):
     def indice(zone):
         return "Euronext Paris" if "Euronext" in zone else ("S&P 500" if "S&P" in zone else "Nasdaq")
 
-    def ligne_action(rang, x):
+    def ligne_action(rang, x, avec_niveaux=False):
         code, zone, cours, perf, date, a = x
         d = a.iloc[-1]
         nom = html.escape(NOMS.get(code, code))
+        niv = ""
+        if avec_niveaux:
+            n = niveaux(cours, donnees[code].Low.iloc[-1], d.mm50)
+            cl = {"favorable": "ok", "moyen": "mid", "défavorable": "ko"}.get(n["verdict"], "mid")
+            niv = (f'<span class="niv">Stop <b>{n["stop"]:.2f}</b> (−{n["risque_pct"]:.1f} %) · '
+                   f'Objectif <b>{n["objectif"]:.2f}</b> (+{n["gain_pct"]:.1f} %) · '
+                   f'Gain/risque <span class="rr {cl}">{n["ratio"]:.1f} · {n["verdict"]}</span></span>')
         return (f'<li class="ligne" data-s="{recherche(code)}"><span class="rang">{rang}</span>'
                 f'<div class="id"><a class="nom" href="https://fr.finance.yahoo.com/quote/{quote(code)}" target="_blank" '
                 f'rel="noopener">{nom}</a><span class="tick">{html.escape(ticker_prt(code))}</span>'
                 f'{"<span class=badge>" + zone + "</span>" if "+" in zone else ""}'
-                f'<span class="detail">Sous la MM50 depuis {int(d.jours_sous)} séance(s) ({d.ecart:+.1f} %)</span></div>'
+                f'<span class="detail">Sous la MM50 depuis {int(d.jours_sous)} séance(s) ({d.ecart:+.1f} %)</span>{niv}</div>'
                 f'<div class="nums"><b>{cours:.2f}</b>{pill(perf)}</div>{actions(code)}</li>')
 
-    def bloc_liste(liste, vide):
+    def bloc_liste(liste, vide, avec_niveaux=False):
         """Liste par indice boursier ; dans chaque indice, les plus fortes baisses sur 20 séances d'abord."""
         if not liste:
             return f'<div class="vide">{vide}</div>'
@@ -906,7 +926,7 @@ def construire_rapport(donnees, zones, demo):
         for nom_indice in ("Euronext Paris", "S&P 500", "Nasdaq"):
             groupe = sorted((x for x in liste if indice(x[1]) == nom_indice), key=lambda x: x[3])
             if groupe:
-                lignes = "".join(ligne_action(i, x) for i, x in enumerate(groupe, 1))
+                lignes = "".join(ligne_action(i, x, avec_niveaux) for i, x in enumerate(groupe, 1))
                 morceaux.append(f'<h3>{nom_indice} <span class="cnt">{len(groupe)}</span></h3>'
                                 f'<ol class="liste">{lignes}</ol>')
         return "".join(morceaux)
@@ -938,8 +958,8 @@ def construire_rapport(donnees, zones, demo):
 <main class="wrap">{alerte}
 <section id="signaux"><h2>Signaux : doji pendant le repli <span class="cnt">{len(signaux)}</span></h2>
 <p class="aide">Action en tendance haussière depuis plusieurs semaines, repassée sous la MM50, avec une bougie Heikin Ashi doji à la dernière séance.
-Classées par indice, puis par baisse sur 20 séances (la plus forte en premier) ; le pourcentage affiché est la variation sur ces 20 séances.</p>
-{bloc_liste(signaux, "Aucun doji pendant un repli à la dernière séance.")}</section>
+Classées par indice, puis par baisse sur 20 séances (la plus forte en premier) ; le pourcentage affiché est la variation sur ces 20 séances.<br>Stop = 0,5 % sous le plus bas du doji · objectif = retour sur la MM50 · gain/risque = gain visé ÷ perte maximale (favorable à partir de 2, défavorable sous 1). Repère de calcul, pas une prévision.</p>
+{bloc_liste(signaux, "Aucun doji pendant un repli à la dernière séance.", True)}</section>
 <section id="surveiller"><h2>En repli sous la MM50 <span class="cnt">{nb_surveiller}</span></h2>
 <p class="aide">Même situation, mais sans doji pour l'instant : un doji peut apparaître les prochains jours.
 Classées par indice, puis par baisse sur 20 séances.</p>
