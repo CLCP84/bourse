@@ -1472,6 +1472,21 @@ def _telecharger_lot(yf, lot, periode):
     return sortie
 
 
+def _reconstruire(h, apres):
+    """Bougies journalières reconstruites à partir des bougies horaires, pour les séances terminées
+    postérieures à `apres` (au moins 6 bougies horaires dans la journée, sinon on ne garde pas la journée)."""
+    h = h.dropna()
+    if h.empty:
+        return None
+    jours = pd.Index(h.index.date)
+    g = h.groupby(jours)
+    d = pd.DataFrame({"Open": g.Open.first(), "High": g.High.max(), "Low": g.Low.min(), "Close": g.Close.last(),
+                      "n": g.Close.count()})
+    d.index = pd.to_datetime(d.index)
+    d = d[(d.index > pd.Timestamp(apres)) & (d.index.date < dt.date.today()) & (d.n >= 6)]
+    return d[["Open", "High", "Low", "Close"]]
+
+
 def _par_marche(codes):
     """Paris et États-Unis sont téléchargés séparément : fuseaux horaires et calendriers différents."""
     return [[c for c in codes if c.endswith(".PA")], [c for c in codes if not c.endswith(".PA")]]
@@ -1503,6 +1518,24 @@ def telecharger(codes):
                     extra = df2[df2.index > donnees[code].index[-1]]
                     if len(extra):
                         donnees[code] = pd.concat([donnees[code], extra])
+        DIAG["retard_apres_jour"] = sum(1 for df in donnees.values() if df.index[-1] < ref)
+        # Yahoo saute parfois une séance dans ses données quotidiennes : on la reconstitue avec les bougies horaires
+        encore = [c for c, df in donnees.items() if df.index[-1] < ref]
+        DIAG["reconstruites"] = 0
+        for i in range(0, len(encore), 100):
+            lot = encore[i:i + 100]
+            try:
+                brut = yf.download(lot, period="5d", interval="1h", group_by="ticker", auto_adjust=False, progress=False)
+            except Exception:
+                continue
+            for code in lot:
+                try:
+                    extra = _reconstruire(brut[code][["Open", "High", "Low", "Close"]], donnees[code].index[-1])
+                except KeyError:
+                    continue
+                if extra is not None and len(extra):
+                    donnees[code] = pd.concat([donnees[code], extra])
+                    DIAG["reconstruites"] += 1
         DIAG["retard_apres"] = sum(1 for df in donnees.values() if df.index[-1] < ref)
     return donnees
 
@@ -1568,7 +1601,9 @@ def main():
           + (" : " + ", ".join(f"{c} ({donnees[c].index[-1]:%d/%m})" for c in anciennes[:25]) if anciennes else ""))
     print(f"VERIFICATION : date du serveur (UTC) {dt.datetime.now(dt.timezone.utc):%d/%m/%Y %H:%M}")
     if "retard_avant" in DIAG:
-        print(f"VERIFICATION : rattrapage des bougies en retard : {DIAG['retard_avant']} avant, {DIAG['retard_apres']} après")
+        print(f"VERIFICATION : rattrapage des bougies en retard : {DIAG['retard_avant']} avant, "
+              f"{DIAG.get('retard_apres_jour', '?')} après nouvelle demande, {DIAG['retard_apres']} après reconstitution horaire "
+              f"({DIAG.get('reconstruites', 0)} reconstituée(s))")
     for k, v in DIAG.items():
         if k.startswith("SJM_"):
             print(f"VERIFICATION : SJM téléchargé ({k[4:]}) : {v}")
