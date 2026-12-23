@@ -749,7 +749,7 @@ def telecharger(codes):
     for i in range(0, len(codes), 150):          # par lots, pour ne pas surcharger Yahoo
         lot = codes[i:i + 150]
         brut = yf.download(lot, period=HISTORIQUE, interval="1d", group_by="ticker",
-                           auto_adjust=True, progress=False)
+                           auto_adjust=False, progress=False)
         for code in lot:
             try:
                 df = brut[code][["Open", "High", "Low", "Close"]].dropna()
@@ -1152,7 +1152,7 @@ function carteSignal(s){
   var aria="Stop "+nf(s.stop)+" "+d+", cours "+nf(prix)+" "+d+", objectif "+nf(s.obj)+" "+d;
   var z=ZONE(c);
   return '<article class="pos"><header><div class="id"><a class="nom" href="'+yahoo(c)+'" target="_blank" rel="noopener">'+esc(NOM(c))+'</a><span class="tick">'+esc(TICK(c))+'</span>'+(/\+/.test(z)?'<span class="tag">'+esc(z)+'</span>':"")+'</div>'+
-    '<div class="px"><b>'+nf(prix)+" "+d+'</b>'+(d==="$"&&D.taux?'<small>≈ '+eqv(prix)+'</small>':'')+'</div></header>'+
+    '<div class="px"><b>'+nf(prix)+" "+d+'</b>'+(d==="$"&&D.taux?'<small>≈ '+eqv(prix)+'</small>':'')+(k?'<small>clôture du '+esc(k[2])+'</small>':'')+'</div></header>'+
     '<div>'+pill(s.p20,pc(s.p20)+" en 20 séances")+'</div>'+
     jauge({stop:s.stop,obj:s.obj,prix:prix,dv:d,aria:aria})+
     '<dl class="faits"><div><dt>Stop</dt><dd>'+nf(s.stop)+" "+d+'<small>−'+nf(s.risque,1)+' %'+(d==="$"&&D.taux?" · ≈ "+eqv(s.stop):"")+'</small></dd></div>'+
@@ -1530,7 +1530,14 @@ def main():
     print(f"VERIFICATION : {len(donnees)} actions analysées sur {len(zones)}"
           + (f" ; sans données ({len(manquants)}) : {', '.join(manquants[:40])}{' …' if len(manquants) > 40 else ''}" if manquants else ""))
     print("VERIFICATION : taux EUR/USD " + (f"{taux:.4f}" if taux else "indisponible (les équivalents en euros seront absents)"))
-    print(f"VERIFICATION : dernière séance {max(df.index[-1] for df in donnees.values()):%d/%m/%Y}")
+    derniere = max(df.index[-1] for df in donnees.values())
+    print(f"VERIFICATION : dernière séance {derniere:%d/%m/%Y}")
+    anciennes = sorted(c for c, df in donnees.items() if df.index[-1] < derniere)
+    print(f"VERIFICATION : {len(anciennes)} action(s) dont la dernière bougie est plus ancienne"
+          + (" : " + ", ".join(f"{c} ({donnees[c].index[-1]:%d/%m})" for c in anciennes[:25]) if anciennes else ""))
+    for c in ("SJM", "AAPL", "MSFT", "MC.PA"):
+        if c in donnees:
+            print(f"VERIFICATION : {c} clôture {donnees[c].Close.iloc[-1]:.2f} le {donnees[c].index[-1]:%d/%m/%Y}")
     if "--sans-ouvrir" not in sys.argv:
         webbrowser.open(sortie.as_uri())
 
