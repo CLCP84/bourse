@@ -1236,6 +1236,7 @@ function listes(){
   el.innerHTML=h+'</section>';
 }
 
+var eqP=function(p,x){var f=fxOf(p);return p.dev==='$'&&f?eur(x/f):''};
 function cartePos(r){
   var p=r.p,v=r.v,d=p.dev,e=v?etatPos(p,v):null,k=cours(p.code),h='<article class="pos"><header><div class="id"><a class="nom" href="'+yahoo(p.code)+'" target="_blank" rel="noopener">'+esc(p.nom||NOM(p.code))+'</a><span class="tick">'+esc(p.tick||TICK(p.code))+'</span></div>';
   if(v&&!v.noFx)h+='<div class="px"><b>'+eur(v.value)+'</b><small class="'+cl(v.latent)+'">'+eurS(v.latent)+" ("+pc(v.latentPct)+')</small></div>';
@@ -1248,8 +1249,8 @@ function cartePos(r){
     h+='<div><dt>Cours'+(v.manuel?" saisi à la main":" à la clôture du "+esc(v.date))+'</dt><dd>'+nf(v.nat)+" "+d+(d==="$"&&D.taux?'<small>≈ '+eur(v.nat/D.taux)+'</small>':"")+'</dd></div>';
     h+='<div><dt>Sur la séance</dt><dd class="'+(v.dayPct!=null?cl(v.dayPct):"")+'">'+(v.dayPct!=null?pc(v.dayPct)+(v.day!=null&&!v.noFx?'<small>'+eurS(v.day)+'</small>':""):"—")+'</dd></div>';
   }
-  if(p.stop!=null)h+='<div><dt>Stop</dt><dd>'+nf(p.stop)+" "+d+(v?'<small>'+pc((p.stop/v.nat-1)*100)+' du cours</small>':"")+'</dd></div>';
-  if(p.obj!=null)h+='<div><dt>Objectif</dt><dd>'+nf(p.obj)+" "+d+(v?'<small>'+pc((p.obj/v.nat-1)*100)+' du cours</small>':"")+'</dd></div>';
+  if(p.stop!=null)h+='<div><dt>Stop</dt><dd>'+nf(p.stop)+" "+d+(eqP(p,p.stop)?'<small>≈ '+eqP(p,p.stop)+'</small>':"")+(v?'<small>'+pc((p.stop/v.nat-1)*100)+' du cours</small>':"")+'</dd></div>';
+  if(p.obj!=null)h+='<div><dt>Objectif</dt><dd>'+nf(p.obj)+" "+d+(eqP(p,p.obj)?'<small>≈ '+eqP(p,p.obj)+'</small>':"")+(v?'<small>'+pc((p.obj/v.nat-1)*100)+' du cours</small>':"")+'</dd></div>';
   h+='</dl><div class="actions" style="margin-top:2px"><button type="button" class="btn pri petit" data-act="vendre" data-id="'+p.id+'">Vendre</button><button type="button" class="btn petit" data-act="modifier" data-id="'+p.id+'">Modifier</button>'+btns(p.code)+'</div></article>';
   return h;
 }
