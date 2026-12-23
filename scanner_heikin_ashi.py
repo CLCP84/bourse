@@ -740,28 +740,6 @@ def taux_eurusd(demo=False):
         return None
 
 
-def telecharger(codes):
-    try:
-        import yfinance as yf
-    except ImportError:
-        sys.exit("Module manquant : pip install yfinance pandas")
-    donnees = {}
-    for i in range(0, len(codes), 150):          # par lots, pour ne pas surcharger Yahoo
-        lot = codes[i:i + 150]
-        brut = yf.download(lot, period=HISTORIQUE, interval="1d", group_by="ticker",
-                           auto_adjust=False, progress=False)
-        for code in lot:
-            try:
-                df = brut[code][["Open", "High", "Low", "Close"]].dropna()
-            except KeyError:
-                continue
-            # on ignore la bougie du jour, possiblement inachevée
-            df = df[df.index.date < dt.date.today()]
-            if len(df) >= 70:
-                donnees[code] = df
-    return donnees
-
-
 def donnees_demo(codes):
     rng = np.random.default_rng(1)
     dates = pd.bdate_range(end=dt.date.today() - dt.timedelta(days=1), periods=750)
@@ -1476,6 +1454,59 @@ PAGE = r"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 ICONE = "iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAACOUlEQVR4Xu3dMU5CQRRA0cG4AEoqa9fnQlyftSsxBmPUaMgVDTOfcyoaixle7sAncXb7w/2A79zYFn5iODAcdMqBctApB8pBpxwoB51yoBx0yoFy0CkHykGnHCgHnXKgHHTKgXLQKQfKQaccKAedcqAcdMqBctApB8pBpxwoB91t/5PNen58Oq7t7sF/O3rlWHnzPhljfHp9zQwHPnPQKQfKQaccKAedcqAcdMqBctApB8pBpxwoB51yoBx0yoFy0CkHykGnHCgHnXKgHHTKgXLQKQfKQaccKAedcqAcdMqBctApB8pBpxwoB51yoBx0yoFy0CkHykGnHCgHnXKgHHS7/WGNW4k+XpazAUtcBrXGsbKxyVjlMqgFhmN7k3E0/7pmH475d/Ack69u6uGYfO/+xMxrnHo4uCzDgeccdMrBmuVY4knRmWZe4+zlmHnvzjf56mYfjjFm38Ffm3wyxlhhODY5H/NPxhjr/PD23748jFrizftvCxwrXIrhYM2vslyWcqAcdMqBctApB8pBpxwoB51yoBx0yoFy0CkHykGnHCgHnXKgHHTKgXLQKQfKQaccKAedcqAcdMqBctApB8pBpxwoB51yoBx0yoFy0CkHykGnHCgHnXKgHHTKgXLQKQfKccrH23fcxHO02x/uT+0bV8qxgmOFTjlQDjrlQDnolAPloFMOlINOOVAOOuVAOeiUA+WgUw6Ug045UA465UA56JQD5aBTDpSDTjlQDjrlQDnolAPloHsBeZQppzg/4hkAAAAASUVORK5CYII="
 
 
+DIAG = {}
+
+
+def _telecharger_lot(yf, lot, periode):
+    """Télécharge un lot de codes et renvoie {code: bougies terminées} (la bougie du jour est ignorée)."""
+    brut = yf.download(lot, period=periode, interval="1d", group_by="ticker", auto_adjust=False, progress=False)
+    sortie = {}
+    for code in lot:
+        try:
+            df = brut[code][["Open", "High", "Low", "Close"]].dropna()
+        except KeyError:
+            continue
+        if code == "SJM":                      # trace de contrôle (voir les lignes VERIFICATION)
+            DIAG["SJM_" + periode] = [(f"{d:%d/%m}", round(float(c), 2)) for d, c in df.Close.tail(3).items()]
+        sortie[code] = df[df.index.date < dt.date.today()]
+    return sortie
+
+
+def _par_marche(codes):
+    """Paris et États-Unis sont téléchargés séparément : fuseaux horaires et calendriers différents."""
+    return [[c for c in codes if c.endswith(".PA")], [c for c in codes if not c.endswith(".PA")]]
+
+
+def telecharger(codes):
+    try:
+        import yfinance as yf
+    except ImportError:
+        sys.exit("Module manquant : pip install yfinance pandas")
+    donnees = {}
+    for groupe in _par_marche(codes):
+        for i in range(0, len(groupe), 150):          # par lots, pour ne pas surcharger Yahoo
+            for code, df in _telecharger_lot(yf, groupe[i:i + 150], HISTORIQUE).items():
+                if len(df) >= 70:
+                    donnees[code] = df
+    # rattrapage : actions dont la dernière bougie est en retard sur les autres, on redemande le dernier mois
+    if donnees:
+        ref = max(df.index[-1] for df in donnees.values())
+        retard = [c for c, df in donnees.items() if df.index[-1] < ref]
+        DIAG["retard_avant"] = len(retard)
+        for groupe in _par_marche(retard):
+            for i in range(0, len(groupe), 150):
+                try:
+                    neuf = _telecharger_lot(yf, groupe[i:i + 150], "1mo")
+                except Exception:
+                    continue
+                for code, df2 in neuf.items():
+                    extra = df2[df2.index > donnees[code].index[-1]]
+                    if len(extra):
+                        donnees[code] = pd.concat([donnees[code], extra])
+        DIAG["retard_apres"] = sum(1 for df in donnees.values() if df.index[-1] < ref)
+    return donnees
+
+
 def _num(v, d=4):
     v = float(v)
     return round(v, d) if np.isfinite(v) else None
@@ -1535,6 +1566,12 @@ def main():
     anciennes = sorted(c for c, df in donnees.items() if df.index[-1] < derniere)
     print(f"VERIFICATION : {len(anciennes)} action(s) dont la dernière bougie est plus ancienne"
           + (" : " + ", ".join(f"{c} ({donnees[c].index[-1]:%d/%m})" for c in anciennes[:25]) if anciennes else ""))
+    print(f"VERIFICATION : date du serveur (UTC) {dt.datetime.now(dt.timezone.utc):%d/%m/%Y %H:%M}")
+    if "retard_avant" in DIAG:
+        print(f"VERIFICATION : rattrapage des bougies en retard : {DIAG['retard_avant']} avant, {DIAG['retard_apres']} après")
+    for k, v in DIAG.items():
+        if k.startswith("SJM_"):
+            print(f"VERIFICATION : SJM téléchargé ({k[4:]}) : {v}")
     for c in ("SJM", "AAPL", "MSFT", "MC.PA"):
         if c in donnees:
             print(f"VERIFICATION : {c} clôture {donnees[c].Close.iloc[-1]:.2f} le {donnees[c].index[-1]:%d/%m/%Y}")
