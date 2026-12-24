@@ -1034,52 +1034,46 @@ var uid=function(){return Date.now().toString(36)+Math.random().toString(36).sli
 
 /* calculs */
 var cours=function(c){return D.cours[c]||null};
-/* cours en direct : le navigateur interroge Yahoo, uniquement pour les positions du portefeuille */
-var LIVE={px:{},t:null,ok:0,n:0,err:null,busy:false,fx:false};
+/* cours en direct : lus dans prix.json, publié toutes les 15 minutes par GitHub (aucune donnée du portefeuille n'en sort) */
+var DEPOT="Pat130484/bourse";
+var LIVE={px:{},t:null,gen:null,ok:0,n:0,err:null,busy:false,fx:false};
 function hParis(ts){try{return new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(ts*1000)).replace(",","")}catch(e){return ""}}
-function yget(sym){
-  var hosts=["query1","query2"],i=0;
-  function essai(){
-    if(i>=hosts.length)return Promise.reject(new Error("réseau"));
-    var h=hosts[i++],ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},9000);
-    return fetch("https://"+h+".finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(sym)+"?range=1d&interval=1d",{cache:"no-store",signal:ctl?ctl.signal:undefined})
-      .then(function(r){clearTimeout(tm);if(!r.ok)throw new Error("http "+r.status);return r.json()})
-      .then(function(j){var r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!r||!r.meta)throw new Error("vide");return r.meta})
-      .catch(function(){clearTimeout(tm);return essai()});
-  }
-  return essai();
-}
+function hm(ts){try{return new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"}).format(new Date(ts*1000))}catch(e){return ""}}
 function actualiser(){
   if(LIVE.busy)return;
   var codes=[];P.positions.forEach(function(p){if(p.code&&codes.indexOf(p.code)<0)codes.push(p.code)});
   if(!codes.length){LIVE.err="Aucune position à actualiser.";render();return}
   LIVE.busy=true;LIVE.err=null;render();
-  var devOf={};P.positions.forEach(function(p){devOf[p.code]=p.dev});
-  var jobs=codes.map(function(c){
-    return yget(c).then(function(m){
-      var px=m.regularMarketPrice,prev=m.previousClose!=null?m.previousClose:m.chartPreviousClose;
-      var cur=String(m.currency||"").toUpperCase();
-      if(!(isFinite(px)&&px>0))return false;
-      if((devOf[c]==="$"&&cur!=="USD")||(devOf[c]==="€"&&cur!=="EUR"))return false;
-      LIVE.px[c]={px:px,prev:isFinite(prev)&&prev>0?prev:null,date:m.regularMarketTime?hParis(m.regularMarketTime):""};
-      return true;
-    },function(){return false});
-  });
-  var avecUsd=P.positions.some(function(p){return p.dev==="$"});
-  if(avecUsd)jobs.push(yget("EURUSD=X").then(function(m){var x=m.regularMarketPrice;if(isFinite(x)&&x>0.5&&x<2.5){D.taux=x;LIVE.fx=true}return true},function(){return false}));
-  Promise.all(jobs).then(function(res){
-    var ok=res.slice(0,codes.length).filter(Boolean).length;
-    LIVE.busy=false;LIVE.n=codes.length;LIVE.ok=ok;
-    if(ok>0)LIVE.t=Date.now();
-    LIVE.err=ok===0?"Yahoo n'a pas répondu depuis ce navigateur (réseau, bloqueur de contenu ou refus du service). Les cours de la dernière clôture restent affichés.":(ok<codes.length?(codes.length-ok)+" action(s) sans réponse : leur cours reste celui de la dernière clôture.":null);
-    render();
-  });
+  var ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},12000);
+  fetch("https://raw.githubusercontent.com/"+DEPOT+"/prix/prix.json?t="+Date.now(),{cache:"no-store",signal:ctl?ctl.signal:undefined})
+    .then(function(r){clearTimeout(tm);if(!r.ok)throw new Error("http "+r.status);return r.json()})
+    .then(function(j){
+      var C=j&&j.cours;if(!C)throw new Error("vide");
+      var ok=0;
+      codes.forEach(function(c){var e=C[c];if(e&&e.p>0){LIVE.px[c]={px:e.p,prev:e.v>0?e.v:null,date:e.t?hParis(e.t):""};ok++}});
+      var fx=C["EURUSD=X"];
+      if(fx&&fx.p>0.5&&fx.p<2.5&&P.positions.some(function(p){return p.dev==="$"})){D.taux=fx.p;LIVE.fx=true}
+      LIVE.busy=false;LIVE.n=codes.length;LIVE.ok=ok;LIVE.gen=j.genere||null;
+      if(ok>0)LIVE.t=Date.now();
+      LIVE.err=ok===0?"Aucune de tes actions n'est dans le fichier des cours.":(ok<codes.length?(codes.length-ok)+" action(s) absente(s) du fichier : leur cours reste celui de la dernière clôture.":null);
+      render();
+    })
+    .catch(function(e){
+      clearTimeout(tm);LIVE.busy=false;
+      LIVE.err=String(e&&e.message).indexOf("http 404")===0
+        ?"Les cours en direct ne sont pas encore publiés. Dans GitHub, ouvre Actions > Prix en direct > Run workflow, attends la coche verte, puis réessaie."
+        :"Impossible de lire les cours en direct (réseau ou bloqueur de contenu). Les cours de la dernière clôture restent affichés.";
+      render();
+    });
 }
 function etatLive(){
   if(LIVE.busy)return '<div class="sous">Actualisation des cours en cours…</div>';
   var h='';
-  if(LIVE.t){var d=new Date(LIVE.t);h+='<div class="sous">Cours Yahoo actualisés à '+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+" ("+LIVE.ok+"/"+LIVE.n+" actions"+(LIVE.fx?", taux EUR/USD à jour":"")+'). Selon la Bourse, ils peuvent être retardés jusqu\'à 15 minutes.</div>'}
-  else h+='<div class="sous">Valeurs en euros, calculées sur la dernière clôture.</div>';
+  if(LIVE.t&&LIVE.gen){
+    var age=Math.max(0,Math.round((Date.now()/1000-LIVE.gen)/60));
+    h+='<div class="sous">Cours publiés à '+hm(LIVE.gen)+' (il y a '+(age>=120?Math.round(age/60)+" h":age+" min")+'), '+LIVE.ok+'/'+LIVE.n+' action(s)'+(LIVE.fx?", taux EUR/USD à jour":"")+'. Mis à jour toutes les 15 minutes environ, du lundi au vendredi pendant les heures de Bourse.</div>';
+    if(age>180)h+='<div class="sous">Ces cours datent de plus de 3 heures : la Bourse est probablement fermée.</div>';
+  }else h+='<div class="sous">Valeurs en euros, calculées sur la dernière clôture.</div>';
   if(LIVE.err)h+='<div class="sous perte" role="status">'+esc(LIVE.err)+'</div>';
   return h;
 }
