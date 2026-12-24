@@ -1,0 +1,30 @@
+name: Prix en direct
+on:
+  schedule:
+    - cron: "*/15 8-21 * * 1-5"
+  workflow_dispatch:
+concurrency:
+  group: prix
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  prix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install yfinance pandas
+      - run: python prix_direct.py
+      - name: Publier prix.json sur la branche prix
+        run: |
+          mkdir ../pub && cp prix.json ../pub/
+          cd ../pub
+          git init -q -b prix
+          git config user.name "github-actions"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prix.json
+          git commit -q -m "Prix $(date -u +%H:%M) UTC"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" prix
