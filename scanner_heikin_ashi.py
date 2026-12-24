@@ -969,10 +969,10 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 /* objectif annuel */
 .intro-o p{margin:0 0 10px;max-width:68ch;line-height:1.55}
 .mois-liste{display:flex;flex-direction:column;gap:8px}
-.om{display:grid;grid-template-columns:120px minmax(120px,1fr) 230px 190px;gap:6px 12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.om{display:grid;grid-template-columns:120px minmax(110px,1fr) 330px 180px;gap:6px 12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .om.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .om-t{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
-.badge-o{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--ink2)}
+.badge-o{white-space:nowrap;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--ink2)}
 .badge-o.atteint{background:var(--gain-soft,#e3f6e5);color:var(--gain)}
 .badge-o.manque,.badge-o.arenseigner{background:var(--loss-soft,#fbe7e5);color:var(--loss)}
 .badge-o.encours{background:var(--accent-soft);color:var(--accent)}
@@ -983,7 +983,7 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .om.manque .barre-o i{background:var(--doji-fill)}
 .om-v{font-size:13px;margin-top:4px;font-weight:600}
 .om-v small{font-weight:400;color:var(--ink2)}
-.om-d{display:flex;gap:16px;font-size:13px}
+.om-d{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;font-size:13px}
 .om-d>div{display:flex;flex-direction:column;min-width:0}
 .om-d span{color:var(--ink2);font-size:12px}
 .om-d small{font-size:12px}
@@ -998,11 +998,12 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .legende-o{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin-top:8px}
 .legende-o i{display:inline-block;width:18px;height:0;border-top:2px solid var(--accent);vertical-align:middle;margin-right:6px}
 .legende-o i.l-c{border-top:2px dashed var(--ink2)}
-.om.avenir{grid-template-columns:150px minmax(0,1fr);padding:10px 14px;background:transparent}
+.om.avenir{grid-template-columns:230px minmax(0,1fr);padding:10px 14px;background:transparent}
 .om.avenir .om-t{flex-direction:row;align-items:center;gap:8px}
-@media (max-width:1150px){
-  .om.avenir{grid-template-columns:minmax(0,1fr) auto}
-  .om.avenir .om-d{grid-column:2;grid-row:1}
+.om.avenir .om-d{grid-template-columns:repeat(2,minmax(0,200px))}
+@media (max-width:1200px){
+  .om.avenir{grid-template-columns:minmax(0,1fr)}
+  .om.avenir .om-d{grid-column:1 / -1;grid-row:auto;grid-template-columns:repeat(2,minmax(0,1fr))}
   .om{grid-template-columns:minmax(0,1fr) auto}
   .om-t{grid-column:1;flex-direction:row;align-items:center;gap:8px}
   .om-a{grid-column:2;grid-row:1;align-items:flex-end}
@@ -1407,10 +1408,10 @@ function calcObj(){
   var S0=totRel(o.depart),pos=posMois(),rows=[],prevV=S0,prevOk=true,T=S0,twr=1,nOk=0,dernier=null,chaine=true,twrC=1;
   for(var m=0;m<12;m++){
     var key=ANNEE+"-"+("0"+(m+1)).slice(-2),r=(o.releves||{})[key]||null,F=r?netRel(r):0;
-    T=T*(1+TX)+F;
-    var row={m:m,key:key,rel:r,cible:T,debut:prevOk?prevV:null,fin:null,ret:null,etat:"avenir",ecart:null,cum:null};
+    var Tp=T;T=T*(1+TX)+F;
+    var row={m:m,key:key,rel:r,cible:T,debut:prevOk?prevV:null,fin:null,ret:null,etat:"avenir",ecart:null,cum:null,gainVise:TX*((prevOk?prevV:Tp)+F/2),gainReel:null};
     if(r){
-      row.fin=totRel(r);row.ecart=row.fin-T;
+      row.fin=totRel(r);row.ecart=row.fin-T;if(prevOk&&prevV>0)row.gainReel=row.fin-prevV-F;
       if(prevOk&&prevV>0){row.ret=(row.fin-prevV-F)/(prevV+F/2)*100;twr*=1+row.ret/100;nOk++;if(chaine){twrC*=1+row.ret/100;row.cum=(twrC-1)*100}}else chaine=false;
       row.etat=row.ret==null?"valeur":(row.ret>=TX*100-1e-9?"atteint":(m===pos?"encours":"manque"));
       prevV=row.fin;prevOk=true;dernier=row;
@@ -1425,12 +1426,12 @@ function calcObj(){
 }
 var LIB={atteint:"Atteint",encours:"En cours",manque:"Non atteint",arenseigner:"À renseigner",avenir:"À venir",valeur:"Valeur saisie"};
 function ligneMois(r,c){
-  if(r.etat==="avenir"&&!r.rel)return '<div class="om avenir"><div class="om-t"><b>'+MOIS[r.m]+'</b><span class="badge-o avenir">À venir</span></div><div class="om-d"><div><span>Cible fin de mois</span><b>'+eur(r.cible,0)+'</b></div></div></div>';
+  if(r.etat==="avenir"&&!r.rel)return '<div class="om avenir"><div class="om-t"><b>'+MOIS[r.m]+'</b><span class="badge-o avenir">À venir</span></div><div class="om-d"><div><span>Cible fin de mois</span><b>'+eur(r.cible,0)+'</b></div><div><span>Gain à réaliser</span><b>'+eurS(r.gainVise,0)+'</b></div></div></div>';
   var h='<div class="om '+r.etat+(r.m===c.pos?" cur":"")+'"><div class="om-t"><b>'+MOIS[r.m]+'</b><span class="badge-o '+r.etat+'">'+LIB[r.etat]+(r.etat==="atteint"?" ✓":"")+'</span></div>';
   var pct=r.ret==null?0:Math.max(0,Math.min(100,r.ret/(TX*100)*100));
   h+='<div class="om-g"><div class="barre-o" role="img" aria-label="'+esc(MOIS[r.m]+" : "+(r.ret==null?"pas de rendement calculé":nf(r.ret,2)+" % pour un objectif de 1 %"))+'"><i style="width:'+pct.toFixed(1)+'%"></i></div>'+
     '<div class="om-v '+(r.ret==null?"":cl(r.ret))+'">'+(r.ret==null?"—":pc(r.ret,2))+' <small>sur 1 %</small></div></div>';
-  h+='<div class="om-d"><div><span>Cible fin de mois</span><b>'+eur(r.cible,0)+'</b></div><div><span>Valeur relevée</span><b>'+(r.fin!=null?eur(r.fin,0):"—")+'</b>'+(r.ecart!=null?'<small class="'+cl(r.ecart)+'">'+eurS(r.ecart,0)+' vs cible</small>':'')+'</div></div>';
+  h+='<div class="om-d"><div><span>Cible fin de mois</span><b>'+eur(r.cible,0)+'</b></div><div><span>Gain à réaliser</span><b>'+eurS(r.gainVise,0)+'</b>'+(r.gainReel!=null?'<small class="'+cl(r.gainReel)+'">réalisé '+eurS(r.gainReel,0)+'</small>':'')+'</div><div><span>Valeur relevée</span><b>'+(r.fin!=null?eur(r.fin,0):"—")+'</b>'+(r.ecart!=null?'<small class="'+cl(r.ecart)+'">'+eurS(r.ecart,0)+' vs cible</small>':'')+'</div></div>';
   var rel=r.rel;
   h+='<div class="om-a"><button type="button" class="btn petit'+(rel?"":" pri")+'" data-act="releve" data-m="'+r.key+'">'+(rel?"Modifier":"Saisir le relevé")+'</button>'+
     (rel?'<small>CTO '+eur(rel.cto||0,0)+' · PEA '+eur(rel.pea||0,0)+(netRel(rel)?' · versements '+eurS(netRel(rel),0):'')+'</small>':'')+'</div></div>';
@@ -1588,7 +1589,7 @@ function formReleve(key){
     '<button type="button" class="btn" data-act="fermer">Annuler</button><button type="submit" class="btn pri">Enregistrer</button></div></form>',function(){
     function calc(){
       var a=num("#r-cto")||0,b=num("#r-pea")||0,F=(num("#r-ver")||0)-(num("#r-ret")||0),fin=a+b,deb=row.debut,out=null;
-      if(fin>0&&deb>0){var ret=(fin-deb-F)/(deb+F/2)*100;out='Rendement du mois : <b class="'+cl(ret)+'">'+pc(ret,2)+'</b> pour un objectif de +1 % · valeur de départ du mois '+eur(deb,0)+', cible de fin de mois '+eur((m?c.rows[m-1].cible:c.S0)*(1+TX)+F,0)+'.'}
+      if(fin>0&&deb>0){var ret=(fin-deb-F)/(deb+F/2)*100;out='Rendement du mois : <b class="'+cl(ret)+'">'+pc(ret,2)+'</b> pour un objectif de +1 % · gain de <b class="'+cl(fin-deb-F)+'">'+eurS(fin-deb-F,0)+'</b> pour '+eur(TX*(deb+F/2),0)+' visés · valeur de départ du mois '+eur(deb,0)+', cible de fin de mois '+eur((m?c.rows[m-1].cible:c.S0)*(1+TX)+F,0)+'.'}
       else if(fin>0)out='Le rendement de ce mois sera calculé quand le mois précédent aura son relevé.';
       $("#r-recap").innerHTML=out||"";
     }
