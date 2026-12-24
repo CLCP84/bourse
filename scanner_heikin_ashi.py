@@ -1009,6 +1009,14 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
   .om-a small{display:none}
   .om-g,.om-d{grid-column:1 / -1}
 }
+
+.graph .ligne-i{fill:none;stroke:var(--doji-fill);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.graph .pt-i{fill:var(--doji-fill);stroke:var(--surface);stroke-width:1.5}
+.legende-o i.l-i{border-top:2px solid var(--doji-fill)}
+.verdict-i{margin:12px 0 0;font-size:14px;line-height:1.5}
+.alerte-s{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--accent-soft);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:13.5px}
+.alerte-s span{flex:1 1 260px;min-width:0}
+.lien{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline}
 """
 
 JS = r"""(function(){
@@ -1245,7 +1253,7 @@ function repartition(ok){
 }
 
 /* éléments d'interface */
-var S={tab:"apercu",ind:"Tous",q:"",perf:"objectif"};
+var S={tab:"apercu",ind:"Tous",q:"",perf:"objectif",idx:"^GSPC"};
 function tuile(l,v,d,c){return '<div class="tuile"><div class="l">'+l+'</div><div class="v '+(c||"")+'">'+v+'</div><div class="d">'+d+'</div></div>'}
 function btns(c){
   return '<a class="btn petit" href="'+yahoo(c)+'" target="_blank" rel="noopener">Cours</a>'+
@@ -1375,6 +1383,7 @@ function cartePos(r){
 function vuePortefeuille(){
   var T=totaux();
   var h='<div class="tete"><div><h1>Portefeuille</h1>'+etatLive()+'</div><div class="actions" style="margin:0"><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button><button type="button" class="btn" data-act="live"'+(LIVE.busy?" disabled":"")+'>'+(LIVE.busy?"Actualisation…":"Actualiser les cours")+'</button><button type="button" class="btn" data-act="export">Exporter ou importer</button></div></div>';
+  h+=bandeauSauv();
   if(!P.positions.length){
     h+='<div class="vide"><b>Aucune position pour l\'instant</b>Ajoute une action que tu as achetée : tu verras son gain ou sa perte, son stop et son objectif.<br><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button></div>';
   }else{
@@ -1395,19 +1404,19 @@ var netRel=function(r){return (r.ver||0)-(r.ret||0)};
 function posMois(){var n=new Date(),y=n.getFullYear();return y<ANNEE?-1:(y>ANNEE?12:n.getMonth())}
 function calcObj(){
   var o=P.obj27;if(!o||!o.depart)return null;
-  var S0=totRel(o.depart),pos=posMois(),rows=[],prevV=S0,prevOk=true,T=S0,twr=1,nOk=0,dernier=null;
+  var S0=totRel(o.depart),pos=posMois(),rows=[],prevV=S0,prevOk=true,T=S0,twr=1,nOk=0,dernier=null,chaine=true,twrC=1;
   for(var m=0;m<12;m++){
     var key=ANNEE+"-"+("0"+(m+1)).slice(-2),r=(o.releves||{})[key]||null,F=r?netRel(r):0;
     T=T*(1+TX)+F;
-    var row={m:m,key:key,rel:r,cible:T,debut:prevOk?prevV:null,fin:null,ret:null,etat:"avenir",ecart:null};
+    var row={m:m,key:key,rel:r,cible:T,debut:prevOk?prevV:null,fin:null,ret:null,etat:"avenir",ecart:null,cum:null};
     if(r){
       row.fin=totRel(r);row.ecart=row.fin-T;
-      if(prevOk&&prevV>0){row.ret=(row.fin-prevV-F)/(prevV+F/2)*100;twr*=1+row.ret/100;nOk++}
+      if(prevOk&&prevV>0){row.ret=(row.fin-prevV-F)/(prevV+F/2)*100;twr*=1+row.ret/100;nOk++;if(chaine){twrC*=1+row.ret/100;row.cum=(twrC-1)*100}}else chaine=false;
       row.etat=row.ret==null?"valeur":(row.ret>=TX*100-1e-9?"atteint":(m===pos?"encours":"manque"));
       prevV=row.fin;prevOk=true;dernier=row;
     }else{
       row.etat=m<pos?"arenseigner":(m===pos?"encours":"avenir");
-      prevOk=false;
+      prevOk=false;chaine=false;
     }
     rows.push(row);
   }
@@ -1447,6 +1456,83 @@ function chartObj(c){
     g.addEventListener("pointermove",mv);g.addEventListener("pointerdown",mv);g.addEventListener("pointerleave",hideTip)});
   return '<div class="graph" id="'+id+'">'+s+'</div><div class="legende-o"><span><i class="l-r"></i>Valeur relevée</span><span><i class="l-c"></i>Trajectoire cible (+1 % par mois)</span></div>';
 }
+/* sauvegarde : avertissement si aucune copie récente du portefeuille */
+var SAUV="sauvegarde_ha";
+function lireSauv(){try{var o=JSON.parse(localStorage.getItem(SAUV));return o&&o.t?o:null}catch(e){return null}}
+function noterSauv(){try{localStorage.setItem(SAUV,JSON.stringify({t:Date.now()}))}catch(e){}}
+function donneesPresentes(){return P.positions.length>0||P.trades.length>0||!!(P.obj27&&P.obj27.depart)}
+function bandeauSauv(){
+  if(!donneesPresentes())return "";
+  var s=lireSauv(),age=s?Math.floor((Date.now()-s.t)/864e5):null;
+  if(s&&age<=30)return "";
+  return '<div class="alerte-s" role="status"><span>'+(s?"Ta dernière sauvegarde date de "+age+" jours.":"Tu n'as pas encore de sauvegarde.")+' Ces données ne sont que dans ce navigateur : vider les données du site les efface.</span><button type="button" class="btn petit pri" data-act="telecharger">Télécharger la sauvegarde</button></div>';
+}
+function telecharger(){
+  try{
+    var blob=new Blob([JSON.stringify(P)],{type:"application/json"}),a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);a.download="sauvegarde-bourse-"+today()+".json";document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000);
+    noterSauv();render();
+  }catch(e){formIO()}
+}
+function ligneSauv(){var s=lireSauv();return '<p class="aide" style="margin:12px 0 0">'+(s?"Dernière sauvegarde : le "+new Date(s.t).toLocaleDateString("fr-FR")+".":"Aucune sauvegarde enregistrée sur cet appareil.")+' <button type="button" class="lien" data-act="telecharger">Télécharger une sauvegarde</button></p>'}
+
+/* rythme requis et projection */
+function blocRythme(c){
+  var d=c.dernier;if(!d||!c.nOk)return "";
+  var reste=11-d.m,cum=1+c.cumul/100,moy=(Math.pow(cum,1/c.nOk)-1)*100,h='<section><h2>Rythme et projection</h2><div class="kpis">';
+  if(reste>0){
+    var req=(Math.pow((1+CIBLE_AN)/cum,1/reste)-1)*100,proj=d.fin*Math.pow(1+moy/100,reste),ecart=proj-c.cibleFin;
+    h+=tuile("Rythme moyen jusqu'ici",pc(moy,2),"par mois, sur "+c.nOk+" mois (objectif +1 %)",cl(moy-TX*100))+
+      tuile("Rythme requis",pc(req,2),"par mois, sur les "+reste+" mois restants, pour atteindre +"+nf(CIBLE_AN*100,2)+" %",req<=TX*100+1e-9?"gain":"perte")+
+      tuile("Projection fin "+ANNEE,eur(proj,0),"à ton rythme moyen, "+eurS(ecart,0)+" vs objectif",cl(ecart));
+  }else{
+    h+=tuile("Résultat de l'année",pc(c.cumul,2),"objectif +"+nf(CIBLE_AN*100,2)+" %",cl(c.cumul-CIBLE_AN*100))+tuile("Valeur finale",eur(d.fin,0),eurS(d.fin-c.cibleFin,0)+" vs cible",cl(d.fin-c.cibleFin));
+  }
+  h+='</div>'+(c.nOk<3?'<p class="aide" style="margin:8px 0 0">Seulement '+c.nOk+' mois de recul : la projection est très fragile.</p>':'')+
+    '<p class="aide" style="margin:8px 0 0">La projection reconduit ton rythme moyen sur les mois restants, sans nouveau versement. Ce n\'est pas une prévision.</p></section>';
+  return h;
+}
+
+/* comparaison avec un indice */
+function serieComp(c,sym){
+  var I=(D.indices||{})[sym];if(!I||!I.base)return null;
+  var pf=[{x:0,y:0}],ix=[{x:0,y:0}],cb=[{x:0,y:0}],last=null;
+  c.rows.forEach(function(r){
+    cb.push({x:r.m+1,y:(Math.pow(1+TX,r.m+1)-1)*100});
+    if(r.cum!=null&&I.mois[r.key]){pf.push({x:r.m+1,y:r.cum});ix.push({x:r.m+1,y:(I.mois[r.key]/I.base-1)*100});last=r}
+  });
+  return pf.length>1?{pf:pf,ix:ix,cb:cb,nom:I.nom,date:I.date,last:last}:null;
+}
+function chartComp(sr){
+  var id="g"+(++gid),W=chartW(),H=220,L=50,R=14,T=14,B=30,all=sr.pf.concat(sr.ix,sr.cb).map(function(p){return p.y});
+  var lo=Math.min(0,Math.min.apply(null,all)),hi=Math.max(0,Math.max.apply(null,all)),pad=(hi-lo)*.12||1;if(lo<0)lo-=pad;hi+=pad;
+  var X=function(x){return L+x/12*(W-L-R)},Y=function(v){return T+(hi-v)/(hi-lo)*(H-T-B)};
+  var tr=function(a,cls){return '<path class="'+cls+'" d="'+a.map(function(p,i){return (i?"L":"M")+X(p.x).toFixed(1)+","+Y(p.y).toFixed(1)}).join("")+'"/>'};
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Rendement cumulé du portefeuille comparé à '+esc(sr.nom)+' et à la cible">';
+  ticks(lo,hi,4).forEach(function(v){s+='<line class="'+(v===0?"base":"grid")+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+nf(v,0)+' %</text>'});
+  var ini=["J","F","M","A","M","J","J","A","S","O","N","D"];for(var m=1;m<=12;m++)s+='<text x="'+X(m).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+ini[m-1]+'</text>';
+  s+=tr(sr.cb,"ligne-c")+tr(sr.ix,"ligne-i")+tr(sr.pf,"ligne-g");
+  sr.pf.slice(1).forEach(function(p,i){var q=sr.ix[i+1];
+    s+='<circle class="pt" r="4.5" cx="'+X(p.x).toFixed(1)+'" cy="'+Y(p.y).toFixed(1)+'" data-tip="'+esc(MOIS[p.x-1]+" · portefeuille "+pc(p.y,2))+'"/>'+
+       '<circle class="pt-i" r="4" cx="'+X(q.x).toFixed(1)+'" cy="'+Y(q.y).toFixed(1)+'" data-tip="'+esc(MOIS[q.x-1]+" · "+sr.nom+" "+pc(q.y,2))+'"/>'});
+  s+='</svg>';
+  AFTER.push(function(){var g=$("#"+id);if(!g)return;function mv(e){var el=e.target.closest("[data-tip]");if(el)showTip(e,el.getAttribute("data-tip"));else hideTip()}
+    g.addEventListener("pointermove",mv);g.addEventListener("pointerdown",mv);g.addEventListener("pointerleave",hideTip)});
+  return '<div class="graph" id="'+id+'">'+s+'</div><div class="legende-o"><span><i class="l-r"></i>Portefeuille (hors versements)</span><span><i class="l-i"></i>'+esc(sr.nom)+'</span><span><i class="l-c"></i>Cible +1 % par mois</span></div>';
+}
+function blocIndice(c){
+  var ids=Object.keys(D.indices||{}),h='<section><h2>Comparaison avec un indice</h2>';
+  if(!ids.length)return h+'<div class="carte"><p class="aide" style="margin:0">Les indices ne sont pas disponibles dans cette mise à jour de la page. Relance le tableau de bord dans GitHub pour les charger.</p></div></section>';
+  if(ids.indexOf(S.idx)<0)S.idx=ids[0];
+  h+='<div class="outils"><div class="seg" role="group" aria-label="Indice de comparaison">'+ids.map(function(k){return '<button type="button" data-act="idx" data-v="'+esc(k)+'" aria-pressed="'+(S.idx===k)+'">'+esc(D.indices[k].nom)+'</button>'}).join("")+'</div></div>';
+  var sr=serieComp(c,S.idx);
+  if(!sr)return h+'<div class="carte"><p class="aide" style="margin:0">La comparaison apparaîtra dès que tes relevés de janvier (et des mois suivants, sans trou) et les clôtures de l\'indice seront disponibles.</p></div></section>';
+  var a=sr.pf[sr.pf.length-1].y,b=sr.ix[sr.ix.length-1].y,e=a-b;
+  h+='<div class="carte">'+chartComp(sr)+'<p class="verdict-i">À fin '+MOIS[sr.last.m].toLowerCase()+' : portefeuille <b class="'+cl(a)+'">'+pc(a,2)+'</b>, '+esc(sr.nom)+' <b class="'+cl(b)+'">'+pc(b,2)+'</b>, soit <b class="'+cl(e)+'">'+(e>=0?"+":"−")+nf(Math.abs(e),2)+' point'+(Math.abs(e)>=2?"s":"")+'</b> '+(e>=0?"au-dessus":"en dessous")+' de l\'indice.</p></div>'+
+    '<p class="aide" style="margin:8px 0 0">Indice en monnaie locale et sans dividendes (dollars pour le S&amp;P 500 et le Nasdaq), alors que ton portefeuille est en euros : la comparaison est indicative. Clôtures de l\'indice jusqu\'au '+esc(sr.date)+'.</p>';
+  return h+'</section>';
+}
 function vueObjectif(){
   var c=calcObj(),h='';
   if(!c){
@@ -1467,9 +1553,11 @@ function vueObjectif(){
   h+='</div><div class="barre-an-l"><span>0 %</span><span><b class="'+cl(c.cumul)+'">'+(c.nOk?pc(c.cumul,2):"—")+'</b> réalisé sur '+nf(CIBLE_AN*100,2)+' % visés ('+nf(pct,0)+' %)</span></div>'+
     '<p class="aide" style="margin:10px 0 0">Les 12 repères sont les cibles de fin de chaque mois. Le rendement du mois tient compte de tes versements et retraits : un dépôt ne compte pas comme un gain.</p></div></section>';
   if(c.pos===-1)h+='<div class="demo" style="background:var(--accent-soft);color:var(--ink);border-color:var(--line)">L\'objectif démarre le 1er janvier '+ANNEE+'. Tu peux déjà saisir ton point de départ.</div>';
+  h+=blocRythme(c);
   h+='<section><h2>Valeur et trajectoire cible</h2><div class="carte">'+chartObj(c)+'</div></section>';
+  h+=blocIndice(c);
   h+='<section><h2>Mois par mois <span class="n">objectif : +1 % chaque mois</span></h2><div class="mois-liste">'+c.rows.map(function(r){return ligneMois(r,c)}).join("")+'</div></section>';
-  h+='<div class="actions" style="margin-top:14px"><button type="button" class="btn" data-act="obj-depart">Modifier le point de départ</button></div>';
+  h+='<div class="actions" style="margin-top:14px"><button type="button" class="btn" data-act="obj-depart">Modifier le point de départ</button></div>'+ligneSauv();
   return h;
 }
 function formDepart(){
@@ -1519,7 +1607,7 @@ function vuePerformance(){
   var st=statsTrades(),T=totaux();
   var h='<div class="tete"><div><h1>Performance</h1><div class="sous">'+(S.perf==="trades"?"Résultat des trades clôturés, frais inclus.":"Objectif annuel de +1 % par mois, suivi mois par mois.")+'</div></div></div>'+
     '<div class="outils"><div class="seg" role="group" aria-label="Affichage">'+[["objectif","Objectif "+ANNEE],["trades","Trades clôturés"]].map(function(x){return '<button type="button" data-act="perf" data-v="'+x[0]+'" aria-pressed="'+(S.perf===x[0])+'">'+x[1]+'</button>'}).join("")+'</div></div>';
-  if(S.perf!=="trades")return h+vueObjectif()+note();
+  if(S.perf!=="trades")return h+bandeauSauv()+vueObjectif()+note();
   if(!st){
     return h+'<div class="vide"><b>Aucun trade clôturé</b>Quand tu vends une position, son résultat apparaît ici : gain cumulé, taux de réussite, journal des trades.<br><button type="button" class="btn pri" data-act="aller" data-t="portefeuille">Aller au portefeuille</button></div>'+note();
   }
@@ -1662,9 +1750,13 @@ function formVente(p){
   });
 }
 function formIO(){
-  ouvrir('<h2>Exporter ou importer</h2><p class="aide" style="margin:0">Copie ce texte pour sauvegarder ton portefeuille ou le retrouver sur un autre appareil. Pour importer, colle un texte exporté ci-dessous : il remplace le portefeuille de cet appareil.</p>'+
-    '<div class="champs"><div class="champ large"><label for="io-t">Portefeuille (texte)</label><textarea id="io-t" spellcheck="false">'+esc(JSON.stringify(P))+'</textarea></div></div><p class="erreur" id="io-err" role="alert"></p>'+
-    '<div class="pied"><button type="button" class="btn" data-act="fermer">Fermer</button><button type="button" class="btn" data-act="io-copier">Copier</button><button type="button" class="btn pri" data-act="io-importer">Importer ce texte</button></div>');
+  var s=lireSauv();
+  ouvrir('<h2>Exporter ou importer</h2><p class="aide" style="margin:0">Pour sauvegarder ton portefeuille ou le retrouver sur un autre appareil, télécharge un fichier ou copie le texte. Pour importer, choisis un fichier de sauvegarde ou colle un texte exporté : il remplace les données de cet appareil (positions, trades et objectif '+ANNEE+').</p>'+
+    '<div class="champs"><div class="champ large"><label for="io-f">Importer depuis un fichier de sauvegarde</label><input id="io-f" type="file" accept=".json,application/json,text/plain"></div>'+
+    '<div class="champ large"><label for="io-t">Portefeuille (texte)</label><textarea id="io-t" spellcheck="false">'+esc(JSON.stringify(P))+'</textarea>'+(s?'<small>Dernière sauvegarde : le '+new Date(s.t).toLocaleDateString("fr-FR")+'.</small>':'<small>Aucune sauvegarde enregistrée sur cet appareil.</small>')+'</div></div><p class="erreur" id="io-err" role="alert"></p>'+
+    '<div class="pied"><button type="button" class="btn" data-act="fermer">Fermer</button><button type="button" class="btn" data-act="telecharger">Télécharger</button><button type="button" class="btn" data-act="io-copier">Copier</button><button type="button" class="btn pri" data-act="io-importer">Importer ce texte</button></div>',function(){
+    $("#io-f").addEventListener("change",function(){var f=this.files&&this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){$("#io-t").value=String(r.result||"")};r.readAsText(f)});
+  });
 }
 
 /* actions */
@@ -1677,6 +1769,8 @@ document.addEventListener("click",function(e){
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t2).then(fin,function(){window.prompt("Copie le ticker :",t2)});else window.prompt("Copie le ticker :",t2);return}
   if(a==="live"){actualiser();return}
   if(a==="perf"){S.perf=b.getAttribute("data-v");render();return}
+  if(a==="idx"){S.idx=b.getAttribute("data-v");render();return}
+  if(a==="telecharger"){telecharger();return}
   if(a==="obj-depart"){formDepart();return}
   if(a==="releve"){formReleve(b.getAttribute("data-m"));return}
   if(a==="releve-suppr"){var kk=b.getAttribute("data-m");if(confirm("Supprimer ce relevé ?")){delete P.obj27.releves[kk];sauver();fermer();render()}return}
@@ -1688,7 +1782,7 @@ document.addEventListener("click",function(e){
   if(a==="suppr-pos"){if(confirm("Supprimer cette position ? Elle ne sera pas comptée comme un trade.")){P.positions=P.positions.filter(function(x){return x.id!==id});sauver();fermer();render()}return}
   if(a==="suppr-trade"){if(confirm("Supprimer ce trade du journal ?")){P.trades=P.trades.filter(function(x){return x.id!==id});sauver();render()}return}
   if(a==="export"){formIO();return}
-  if(a==="io-copier"){var ta=$("#io-t");ta.select();try{document.execCommand("copy")}catch(x){}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value);b.textContent="Copié";return}
+  if(a==="io-copier"){var ta=$("#io-t");ta.select();try{document.execCommand("copy")}catch(x){}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value);noterSauv();b.textContent="Copié";return}
   if(a==="io-importer"){
     var er=$("#io-err");er.textContent="";var o;
     try{o=JSON.parse($("#io-t").value)}catch(x){er.textContent="Ce texte n'est pas un portefeuille exporté valide.";return}
@@ -1897,6 +1991,43 @@ def evenements(codes, demo=False, budget=200):
     return evt, connus
 
 
+INDICES = {"^GSPC": "S&P 500", "^IXIC": "Nasdaq", "^FCHI": "CAC 40"}
+
+
+def indices_mensuels(demo):
+    """Clôtures de fin de mois des grands indices (base : dernière clôture de 2026), pour comparer le portefeuille."""
+    sortie = {}
+    try:
+        if demo:
+            import numpy as np
+            idx = pd.bdate_range("2026-11-02", dt.date.today())
+            rng = np.random.default_rng(3)
+            frames = {s: pd.Series(1000 * np.cumprod(1 + rng.normal(0.0004, 0.01, len(idx))), index=idx) for s in INDICES}
+        else:
+            import yfinance as yf
+            df = yf.download(list(INDICES), period="2y", interval="1d", group_by="ticker", progress=False,
+                             auto_adjust=False, threads=True)
+            frames = {s: df[s]["Close"].dropna() for s in INDICES}
+        for sym, nom in INDICES.items():
+            s = frames.get(sym)
+            if s is None or s.empty:
+                continue
+            if getattr(s.index, "tz", None) is not None:
+                s = s.tz_localize(None)
+            avant = s[s.index < pd.Timestamp("2027-01-01")]
+            if avant.empty:
+                continue
+            mois = {}
+            s27 = s[s.index >= pd.Timestamp("2027-01-01")]
+            for (a, m), v in s27.groupby([s27.index.year, s27.index.month]).last().items():
+                mois[f"{a}-{m:02d}"] = _num(v, 2)
+            sortie[sym] = {"nom": nom, "base": _num(avant.iloc[-1], 2), "mois": mois, "date": f"{s.index[-1]:%d/%m/%Y}"}
+    except Exception as e:
+        DIAG["indices_erreur"] = str(e)[:100]
+    DIAG["indices_n"] = len(sortie)
+    return sortie
+
+
 def construire_donnees(donnees, zones, demo, taux=None):
     """Toutes les données affichées par la page (le calcul reste ici, l'affichage se fait dans le navigateur)."""
     signaux, repli, cours, histo = [], [], {}, []
@@ -1943,7 +2074,7 @@ def construire_donnees(donnees, zones, demo, taux=None):
     DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
     return {"evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
-            "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
+            "indices": indices_mensuels(demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
@@ -1970,6 +2101,7 @@ def main():
     print("VERIFICATION : taux EUR/USD " + (f"{taux:.4f}" if taux else "indisponible (les équivalents en euros seront absents)"))
     derniere = max(df.index[-1] for df in donnees.values())
     print(f"VERIFICATION : dernière séance {derniere:%d/%m/%Y}")
+    print("VERIFICATION : indices pour la comparaison : " + (str(DIAG["indices_n"]) + " sur 3" if "indices_n" in DIAG else "voir ci-dessous") + (" ; erreur : " + DIAG["indices_erreur"] if "indices_erreur" in DIAG else ""))
     anciennes = sorted(c for c, df in donnees.items() if df.index[-1] < derniere)
     print(f"VERIFICATION : {len(anciennes)} action(s) dont la dernière bougie est plus ancienne"
           + (" : " + ", ".join(f"{c} ({donnees[c].index[-1]:%d/%m})" for c in anciennes[:25]) if anciennes else ""))
