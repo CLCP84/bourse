@@ -963,6 +963,8 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .tag.new{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .reglage{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);flex-wrap:wrap}
 .reglage input{width:90px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-height:36px}
+
+.btn[disabled]{opacity:.6;cursor:progress}
 """
 
 JS = r"""(function(){
@@ -1032,14 +1034,63 @@ var uid=function(){return Date.now().toString(36)+Math.random().toString(36).sli
 
 /* calculs */
 var cours=function(c){return D.cours[c]||null};
+/* cours en direct : le navigateur interroge Yahoo, uniquement pour les positions du portefeuille */
+var LIVE={px:{},t:null,ok:0,n:0,err:null,busy:false,fx:false};
+function hParis(ts){try{return new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(ts*1000)).replace(",","")}catch(e){return ""}}
+function yget(sym){
+  var hosts=["query1","query2"],i=0;
+  function essai(){
+    if(i>=hosts.length)return Promise.reject(new Error("réseau"));
+    var h=hosts[i++],ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},9000);
+    return fetch("https://"+h+".finance.yahoo.com/v8/finance/chart/"+encodeURIComponent(sym)+"?range=1d&interval=1d",{cache:"no-store",signal:ctl?ctl.signal:undefined})
+      .then(function(r){clearTimeout(tm);if(!r.ok)throw new Error("http "+r.status);return r.json()})
+      .then(function(j){var r=j&&j.chart&&j.chart.result&&j.chart.result[0];if(!r||!r.meta)throw new Error("vide");return r.meta})
+      .catch(function(){clearTimeout(tm);return essai()});
+  }
+  return essai();
+}
+function actualiser(){
+  if(LIVE.busy)return;
+  var codes=[];P.positions.forEach(function(p){if(p.code&&codes.indexOf(p.code)<0)codes.push(p.code)});
+  if(!codes.length){LIVE.err="Aucune position à actualiser.";render();return}
+  LIVE.busy=true;LIVE.err=null;render();
+  var devOf={};P.positions.forEach(function(p){devOf[p.code]=p.dev});
+  var jobs=codes.map(function(c){
+    return yget(c).then(function(m){
+      var px=m.regularMarketPrice,prev=m.previousClose!=null?m.previousClose:m.chartPreviousClose;
+      var cur=String(m.currency||"").toUpperCase();
+      if(!(isFinite(px)&&px>0))return false;
+      if((devOf[c]==="$"&&cur!=="USD")||(devOf[c]==="€"&&cur!=="EUR"))return false;
+      LIVE.px[c]={px:px,prev:isFinite(prev)&&prev>0?prev:null,date:m.regularMarketTime?hParis(m.regularMarketTime):""};
+      return true;
+    },function(){return false});
+  });
+  var avecUsd=P.positions.some(function(p){return p.dev==="$"});
+  if(avecUsd)jobs.push(yget("EURUSD=X").then(function(m){var x=m.regularMarketPrice;if(isFinite(x)&&x>0.5&&x<2.5){D.taux=x;LIVE.fx=true}return true},function(){return false}));
+  Promise.all(jobs).then(function(res){
+    var ok=res.slice(0,codes.length).filter(Boolean).length;
+    LIVE.busy=false;LIVE.n=codes.length;LIVE.ok=ok;
+    if(ok>0)LIVE.t=Date.now();
+    LIVE.err=ok===0?"Yahoo n'a pas répondu depuis ce navigateur (réseau, bloqueur de contenu ou refus du service). Les cours de la dernière clôture restent affichés.":(ok<codes.length?(codes.length-ok)+" action(s) sans réponse : leur cours reste celui de la dernière clôture.":null);
+    render();
+  });
+}
+function etatLive(){
+  if(LIVE.busy)return '<div class="sous">Actualisation des cours en cours…</div>';
+  var h='';
+  if(LIVE.t){var d=new Date(LIVE.t);h+='<div class="sous">Cours Yahoo actualisés à '+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)+" ("+LIVE.ok+"/"+LIVE.n+" actions"+(LIVE.fx?", taux EUR/USD à jour":"")+'). Selon la Bourse, ils peuvent être retardés jusqu\'à 15 minutes.</div>'}
+  else h+='<div class="sous">Valeurs en euros, calculées sur la dernière clôture.</div>';
+  if(LIVE.err)h+='<div class="sous perte" role="status">'+esc(LIVE.err)+'</div>';
+  return h;
+}
 var fxOf=function(p){return p.dev==="$"?(D.taux||p.taux||null):1};
 function valeur(p){
-  var k=cours(p.code),nat=k?k[0]:(p.manuel!=null?p.manuel:null);
+  var L=LIVE.px[p.code],k=L?[L.px,L.prev,L.date]:cours(p.code),nat=k?k[0]:(p.manuel!=null?p.manuel:null);
   if(nat==null)return null;
   var fx=fxOf(p);if(!fx)return {nat:nat,noFx:true};
   var cur=nat/fx,cost=p.qty*p.pru+(p.frais||0),val=p.qty*cur,prev=k?k[1]:null;
   return {nat:nat,cur:cur,value:val,cost:cost,latent:val-cost,latentPct:cost?(val-cost)/cost*100:0,
-    day:prev!=null?p.qty*(nat-prev)/fx:null,dayPct:prev?(nat/prev-1)*100:null,date:k?k[2]:null,manuel:!k};
+    day:prev!=null?p.qty*(nat-prev)/fx:null,dayPct:prev?(nat/prev-1)*100:null,date:k?k[2]:null,manuel:!k,live:!!L};
 }
 function etatPos(p,v){
   if(!v||v.noFx&&false)return null;
@@ -1271,11 +1322,11 @@ function cartePos(r){
   if(v&&!v.noFx)h+='<div class="px"><b>'+eur(v.value)+'</b><small class="'+cl(v.latent)+'">'+eurS(v.latent)+" ("+pc(v.latentPct)+')</small></div>';
   else h+='<div class="px"><b>—</b><small>'+(v?"Taux EUR/USD manquant":"Cours à saisir")+'</small></div>';
   h+='</header>'+evtChips(p.code);
-  if(e)h+='<div><span class="etat '+e+'">'+ICS[e]+(e==="ko"?"Stop atteint à la clôture":"Objectif atteint à la clôture")+'</span></div>';
+  if(e)h+='<div><span class="etat '+e+'">'+ICS[e]+(e==="ko"?"Stop atteint":"Objectif atteint")+(v.live?"":" à la clôture")+'</span></div>';
   if(v&&p.stop!=null&&p.obj!=null)h+=jauge({stop:p.stop,obj:p.obj,prix:v.nat,achat:p.pruNat,dv:d,aria:"Stop "+nf(p.stop)+" "+d+", achat "+nf(p.pruNat)+" "+d+", cours "+nf(v.nat)+" "+d+", objectif "+nf(p.obj)+" "+d});
   h+='<dl class="faits"><div><dt>Quantité</dt><dd>'+nf(p.qty,p.qty%1?2:0)+'</dd></div><div><dt>Prix de revient</dt><dd>'+eur(p.pru)+(d==="$"?'<small>'+nf(p.pruNat)+' $</small>':"")+'</dd></div>';
   if(v){
-    h+='<div><dt>Cours'+(v.manuel?" saisi à la main":" à la clôture du "+esc(v.date))+'</dt><dd>'+nf(v.nat)+" "+d+(d==="$"&&D.taux?'<small>≈ '+eur(v.nat/D.taux)+'</small>':"")+'</dd></div>';
+    h+='<div><dt>Cours'+(v.manuel?" saisi à la main":(v.live?" en direct ("+esc(v.date)+")":" à la clôture du "+esc(v.date)))+'</dt><dd>'+nf(v.nat)+" "+d+(d==="$"&&D.taux?'<small>≈ '+eur(v.nat/D.taux)+'</small>':"")+'</dd></div>';
     h+='<div><dt>Sur la séance</dt><dd class="'+(v.dayPct!=null?cl(v.dayPct):"")+'">'+(v.dayPct!=null?pc(v.dayPct)+(v.day!=null&&!v.noFx?'<small>'+eurS(v.day)+'</small>':""):"—")+'</dd></div>';
   }
   if(p.stop!=null)h+='<div><dt>Stop</dt><dd>'+nf(p.stop)+" "+d+(eqP(p,p.stop)?'<small>≈ '+eqP(p,p.stop)+'</small>':"")+(v?'<small>'+pc((p.stop/v.nat-1)*100)+' du cours</small>':"")+'</dd></div>';
@@ -1285,18 +1336,18 @@ function cartePos(r){
 }
 function vuePortefeuille(){
   var T=totaux();
-  var h='<div class="tete"><div><h1>Portefeuille</h1><div class="sous">Valeurs en euros, calculées sur la dernière clôture.</div></div><div class="actions" style="margin:0"><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button><button type="button" class="btn" data-act="export">Exporter ou importer</button></div></div>';
+  var h='<div class="tete"><div><h1>Portefeuille</h1>'+etatLive()+'</div><div class="actions" style="margin:0"><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button><button type="button" class="btn" data-act="live"'+(LIVE.busy?" disabled":"")+'>'+(LIVE.busy?"Actualisation…":"Actualiser les cours")+'</button><button type="button" class="btn" data-act="export">Exporter ou importer</button></div></div>';
   if(!P.positions.length){
     h+='<div class="vide"><b>Aucune position pour l\'instant</b>Ajoute une action que tu as achetée : tu verras son gain ou sa perte, son stop et son objectif.<br><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button></div>';
   }else{
-    h+='<div class="kpis">'+tuile("Investi",eur(T.cost,0),T.rows.length+" position"+(T.rows.length>1?"s":""),"")+tuile("Valeur",eur(T.val,0),"À la dernière clôture","")+
+    h+='<div class="kpis">'+tuile("Investi",eur(T.cost,0),T.rows.length+" position"+(T.rows.length>1?"s":""),"")+tuile("Valeur",eur(T.val,0),(LIVE.t?"Avec les cours actualisés":"À la dernière clôture"),"")+
       tuile("Gain ou perte latent",eurS(T.latent,0),pc(T.pct),cl(T.latent))+tuile("Sur la séance",T.day?eurS(T.day,0):"—",T.day?pc(T.day/(T.val-T.day||1)*100):"",cl(T.day))+'</div>';
     if(T.manquants)h+='<p class="aide" style="margin-top:10px">'+T.manquants+' position'+(T.manquants>1?"s":"")+' sans cours ou sans taux : non comptée'+(T.manquants>1?"s":"")+' dans les totaux.</p>';
     if(T.ok.length>1)h+='<section style="margin-top:20px"><h2>Répartition</h2><div class="carte">'+repartition(T.ok)+'</div></section>';
     var rows=T.rows.slice().sort(function(a,b){return (b.v&&b.v.value||0)-(a.v&&a.v.value||0)});
     h+='<section><h2>Positions <span class="n">'+rows.length+'</span></h2><div class="grille">'+rows.map(cartePos).join("")+'</div></section>';
   }
-  return h+'<p class="note">Ton portefeuille est enregistré dans ce navigateur, sur cet appareil, et n\'est envoyé nulle part. Pour le retrouver sur un autre appareil, utilise « Exporter ou importer ». Les valeurs en euros des actions américaines utilisent le taux EUR/USD de la dernière clôture : c\'est une estimation, ton courtier peut appliquer un autre taux.</p>';
+  return h+'<p class="note">Ton portefeuille est enregistré dans ce navigateur, sur cet appareil, et n\'est envoyé nulle part. Pour le retrouver sur un autre appareil, utilise « Exporter ou importer ». Les valeurs en euros des actions américaines utilisent le taux EUR/USD de la dernière clôture ou de la dernière actualisation : c\'est une estimation, ton courtier peut appliquer un autre taux.</p>';
 }
 function vuePerformance(){
   var st=statsTrades(),T=totaux();
@@ -1456,6 +1507,7 @@ document.addEventListener("click",function(e){
   if(a==="copier"){var t2=b.getAttribute("data-t"),lab=b.textContent;
     var fin=function(){b.textContent="Copié";setTimeout(function(){b.textContent=lab},1400)};
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t2).then(fin,function(){window.prompt("Copie le ticker :",t2)});else window.prompt("Copie le ticker :",t2);return}
+  if(a==="live"){actualiser();return}
   if(a==="theme"){changerTheme();return}
   if(a==="fermer"){fermer();return}
   if(a==="ajout"){var c=b.getAttribute("data-code"),s=c&&D.signaux.filter(function(x){return x.c===c})[0];formPosition(null,s?{code:c,stop:s.stop,obj:s.obj}:{});return}
