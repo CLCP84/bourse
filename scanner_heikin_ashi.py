@@ -965,6 +965,50 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .reglage input{width:90px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-height:36px}
 
 .btn[disabled]{opacity:.6;cursor:progress}
+
+/* objectif annuel */
+.intro-o p{margin:0 0 10px;max-width:68ch;line-height:1.55}
+.mois-liste{display:flex;flex-direction:column;gap:8px}
+.om{display:grid;grid-template-columns:120px minmax(120px,1fr) 230px 190px;gap:6px 12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.om.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.om-t{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.badge-o{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--ink2)}
+.badge-o.atteint{background:var(--gain-soft,#e3f6e5);color:var(--gain)}
+.badge-o.manque,.badge-o.arenseigner{background:var(--loss-soft,#fbe7e5);color:var(--loss)}
+.badge-o.encours{background:var(--accent-soft);color:var(--accent)}
+.om-g{min-width:0}
+.barre-o{height:10px;border-radius:5px;background:var(--chip);overflow:hidden}
+.barre-o i{display:block;height:100%;border-radius:5px;background:var(--accent)}
+.om.atteint .barre-o i{background:var(--gain-fill)}
+.om.manque .barre-o i{background:var(--doji-fill)}
+.om-v{font-size:13px;margin-top:4px;font-weight:600}
+.om-v small{font-weight:400;color:var(--ink2)}
+.om-d{display:flex;gap:16px;font-size:13px}
+.om-d>div{display:flex;flex-direction:column;min-width:0}
+.om-d span{color:var(--ink2);font-size:12px}
+.om-d small{font-size:12px}
+.om-a{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.om-a small{color:var(--ink2);font-size:12px;text-align:right;max-width:190px}
+.barre-an{position:relative;height:16px;border-radius:8px;background:var(--chip);overflow:visible}
+.barre-an i{position:absolute;left:0;top:0;bottom:0;border-radius:8px;background:var(--accent)}
+.barre-an u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink2);opacity:.45;text-decoration:none}
+.barre-an-l{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink2);margin-top:8px;flex-wrap:wrap}
+.graph .ligne-c{fill:none;stroke:var(--ink2);stroke-width:1.6;stroke-dasharray:5 4}
+.graph .pt-c{fill:transparent;stroke:none}
+.legende-o{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin-top:8px}
+.legende-o i{display:inline-block;width:18px;height:0;border-top:2px solid var(--accent);vertical-align:middle;margin-right:6px}
+.legende-o i.l-c{border-top:2px dashed var(--ink2)}
+.om.avenir{grid-template-columns:150px minmax(0,1fr);padding:10px 14px;background:transparent}
+.om.avenir .om-t{flex-direction:row;align-items:center;gap:8px}
+@media (max-width:1150px){
+  .om.avenir{grid-template-columns:minmax(0,1fr) auto}
+  .om.avenir .om-d{grid-column:2;grid-row:1}
+  .om{grid-template-columns:minmax(0,1fr) auto}
+  .om-t{grid-column:1;flex-direction:row;align-items:center;gap:8px}
+  .om-a{grid-column:2;grid-row:1;align-items:flex-end}
+  .om-a small{display:none}
+  .om-g,.om-d{grid-column:1 / -1}
+}
 """
 
 JS = r"""(function(){
@@ -1201,7 +1245,7 @@ function repartition(ok){
 }
 
 /* éléments d'interface */
-var S={tab:"apercu",ind:"Tous",q:""};
+var S={tab:"apercu",ind:"Tous",q:"",perf:"objectif"};
 function tuile(l,v,d,c){return '<div class="tuile"><div class="l">'+l+'</div><div class="v '+(c||"")+'">'+v+'</div><div class="d">'+d+'</div></div>'}
 function btns(c){
   return '<a class="btn petit" href="'+yahoo(c)+'" target="_blank" rel="noopener">Cours</a>'+
@@ -1343,9 +1387,139 @@ function vuePortefeuille(){
   }
   return h+'<p class="note">Ton portefeuille est enregistré dans ce navigateur, sur cet appareil, et n\'est envoyé nulle part. Pour le retrouver sur un autre appareil, utilise « Exporter ou importer ». Les valeurs en euros des actions américaines utilisent le taux EUR/USD de la dernière clôture ou de la dernière actualisation : c\'est une estimation, ton courtier peut appliquer un autre taux.</p>';
 }
+/* objectif annuel 2027 : +1 % par mois (composé), suivi mois par mois. Données stockées dans P.obj27, donc exportées avec le portefeuille. */
+var ANNEE=2027,TX=0.01,CIBLE_AN=Math.pow(1+TX,12)-1;
+var MOIS=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+var totRel=function(r){return (r.cto||0)+(r.pea||0)};
+var netRel=function(r){return (r.ver||0)-(r.ret||0)};
+function posMois(){var n=new Date(),y=n.getFullYear();return y<ANNEE?-1:(y>ANNEE?12:n.getMonth())}
+function calcObj(){
+  var o=P.obj27;if(!o||!o.depart)return null;
+  var S0=totRel(o.depart),pos=posMois(),rows=[],prevV=S0,prevOk=true,T=S0,twr=1,nOk=0,dernier=null;
+  for(var m=0;m<12;m++){
+    var key=ANNEE+"-"+("0"+(m+1)).slice(-2),r=(o.releves||{})[key]||null,F=r?netRel(r):0;
+    T=T*(1+TX)+F;
+    var row={m:m,key:key,rel:r,cible:T,debut:prevOk?prevV:null,fin:null,ret:null,etat:"avenir",ecart:null};
+    if(r){
+      row.fin=totRel(r);row.ecart=row.fin-T;
+      if(prevOk&&prevV>0){row.ret=(row.fin-prevV-F)/(prevV+F/2)*100;twr*=1+row.ret/100;nOk++}
+      row.etat=row.ret==null?"valeur":(row.ret>=TX*100-1e-9?"atteint":(m===pos?"encours":"manque"));
+      prevV=row.fin;prevOk=true;dernier=row;
+    }else{
+      row.etat=m<pos?"arenseigner":(m===pos?"encours":"avenir");
+      prevOk=false;
+    }
+    rows.push(row);
+  }
+  return {S0:S0,rows:rows,pos:pos,cumul:(twr-1)*100,nOk:nOk,dernier:dernier,cibleFin:rows[11].cible,
+    cibleCumul:(Math.pow(1+TX,nOk)-1)*100};
+}
+var LIB={atteint:"Atteint",encours:"En cours",manque:"Non atteint",arenseigner:"À renseigner",avenir:"À venir",valeur:"Valeur saisie"};
+function ligneMois(r,c){
+  if(r.etat==="avenir"&&!r.rel)return '<div class="om avenir"><div class="om-t"><b>'+MOIS[r.m]+'</b><span class="badge-o avenir">À venir</span></div><div class="om-d"><div><span>Cible fin de mois</span><b>'+eur(r.cible,0)+'</b></div></div></div>';
+  var h='<div class="om '+r.etat+(r.m===c.pos?" cur":"")+'"><div class="om-t"><b>'+MOIS[r.m]+'</b><span class="badge-o '+r.etat+'">'+LIB[r.etat]+(r.etat==="atteint"?" ✓":"")+'</span></div>';
+  var pct=r.ret==null?0:Math.max(0,Math.min(100,r.ret/(TX*100)*100));
+  h+='<div class="om-g"><div class="barre-o" role="img" aria-label="'+esc(MOIS[r.m]+" : "+(r.ret==null?"pas de rendement calculé":nf(r.ret,2)+" % pour un objectif de 1 %"))+'"><i style="width:'+pct.toFixed(1)+'%"></i></div>'+
+    '<div class="om-v '+(r.ret==null?"":cl(r.ret))+'">'+(r.ret==null?"—":pc(r.ret,2))+' <small>sur 1 %</small></div></div>';
+  h+='<div class="om-d"><div><span>Cible fin de mois</span><b>'+eur(r.cible,0)+'</b></div><div><span>Valeur relevée</span><b>'+(r.fin!=null?eur(r.fin,0):"—")+'</b>'+(r.ecart!=null?'<small class="'+cl(r.ecart)+'">'+eurS(r.ecart,0)+' vs cible</small>':'')+'</div></div>';
+  var rel=r.rel;
+  h+='<div class="om-a"><button type="button" class="btn petit'+(rel?"":" pri")+'" data-act="releve" data-m="'+r.key+'">'+(rel?"Modifier":"Saisir le relevé")+'</button>'+
+    (rel?'<small>CTO '+eur(rel.cto||0,0)+' · PEA '+eur(rel.pea||0,0)+(netRel(rel)?' · versements '+eurS(netRel(rel),0):'')+'</small>':'')+'</div></div>';
+  return h;
+}
+function chartObj(c){
+  var id="g"+(++gid),W=chartW(),H=220,L=58,R=14,T=14,B=30;
+  var cible=[{x:0,y:c.S0,l:"Départ"}],reel=[{x:0,y:c.S0,l:"Départ"}];
+  c.rows.forEach(function(r){cible.push({x:r.m+1,y:r.cible,l:MOIS[r.m]});if(r.fin!=null)reel.push({x:r.m+1,y:r.fin,l:MOIS[r.m]})});
+  var vals=cible.concat(reel).map(function(p){return p.y}),lo=Math.min.apply(null,vals),hi=Math.max.apply(null,vals),pad=(hi-lo)*.12||hi*.02||1;lo-=pad;hi+=pad;
+  var X=function(x){return L+x/12*(W-L-R)},Y=function(v){return T+(hi-v)/(hi-lo)*(H-T-B)};
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Valeur du portefeuille comparée à la trajectoire cible de 1 % par mois">';
+  ticks(lo,hi,4).forEach(function(v){s+='<line class="grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+nf(v,0)+'</text>'});
+  var ini=["J","F","M","A","M","J","J","A","S","O","N","D"];
+  for(var m=1;m<=12;m++)s+='<text x="'+X(m).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+ini[m-1]+'</text>';
+  s+='<path class="ligne-c" d="'+cible.map(function(p,i){return (i?"L":"M")+X(p.x).toFixed(1)+","+Y(p.y).toFixed(1)}).join("")+'"/>';
+  if(reel.length>1)s+='<path class="ligne-g" d="'+reel.map(function(p,i){return (i?"L":"M")+X(p.x).toFixed(1)+","+Y(p.y).toFixed(1)}).join("")+'"/>';
+  reel.forEach(function(p){s+='<circle class="pt" r="4.5" cx="'+X(p.x).toFixed(1)+'" cy="'+Y(p.y).toFixed(1)+'" data-tip="'+esc(p.l+" : "+eur(p.y,0))+'"/>'});
+  cible.forEach(function(p){s+='<circle class="pt-c" r="9" cx="'+X(p.x).toFixed(1)+'" cy="'+Y(p.y).toFixed(1)+'" data-tip="'+esc(p.l+" · cible "+eur(p.y,0))+'"/>'});
+  s+='</svg>';
+  AFTER.push(function(){var g=$("#"+id);if(!g)return;
+    function mv(e){var el=e.target.closest("[data-tip]");if(el)showTip(e,el.getAttribute("data-tip"));else hideTip()}
+    g.addEventListener("pointermove",mv);g.addEventListener("pointerdown",mv);g.addEventListener("pointerleave",hideTip)});
+  return '<div class="graph" id="'+id+'">'+s+'</div><div class="legende-o"><span><i class="l-r"></i>Valeur relevée</span><span><i class="l-c"></i>Trajectoire cible (+1 % par mois)</span></div>';
+}
+function vueObjectif(){
+  var c=calcObj(),h='';
+  if(!c){
+    h+='<section><div class="carte intro-o"><h2>Objectif '+ANNEE+' : +1 % par mois</h2>'+
+      '<p>Gagner 1 % chaque mois, cumulé, donne <b>+'+nf(CIBLE_AN*100,2)+' % sur l\'année</b> (et non 12 %), puisque chaque mois s\'ajoute au précédent. Pour 20 000 €, cela fait '+eur(20000*(1+CIBLE_AN),0)+' à la fin de l\'année.</p>'+
+      '<p>Pour suivre cet objectif, saisis la valeur de ton portefeuille au <b>1er janvier '+ANNEE+'</b> (ou à la clôture du 31 décembre) sur Trade Republic (CTO) et sur Bourse Direct (PEA). Chaque mois, tu relèveras ensuite les mêmes valeurs.</p>'+
+      '<button type="button" class="btn pri" data-act="obj-depart">Saisir mon point de départ</button></div></section>';
+    return h;
+  }
+  var d=c.dernier,tot=d?d.fin:c.S0;
+  h+='<div class="kpis">'+tuile("Point de départ",eur(c.S0,0),"CTO "+eur(P.obj27.depart.cto||0,0)+" · PEA "+eur(P.obj27.depart.pea||0,0),"")+
+    tuile("Objectif fin "+ANNEE,eur(c.S0*(1+CIBLE_AN),0),"+"+nf(CIBLE_AN*100,2)+" % ("+eurS(c.S0*CIBLE_AN,0)+"), hors versements","")+
+    tuile("Dernière valeur relevée",d?eur(tot,0):"—",d?MOIS[d.m]+" · "+eurS(d.ecart,0)+" vs cible":"Aucun relevé","")+
+    tuile("Progression cumulée",d&&c.nOk?pc(c.cumul,2):"—",d&&c.nOk?"objectif à ce stade : +"+nf(c.cibleCumul,2)+" %":"sur "+nf(CIBLE_AN*100,2)+" % visés",d&&c.nOk?cl(c.cumul):"")+'</div>';
+  var pct=Math.max(0,Math.min(100,c.cumul/(CIBLE_AN*100)*100));
+  h+='<section><h2>Avancement de l\'année</h2><div class="carte"><div class="barre-an" role="img" aria-label="Progression de l\'année : '+nf(c.cumul,2)+' % sur '+nf(CIBLE_AN*100,2)+' % visés"><i style="width:'+pct.toFixed(1)+'%"></i>';
+  for(var k=1;k<=12;k++)h+='<u style="left:'+((Math.pow(1+TX,k)-1)/CIBLE_AN*100).toFixed(2)+'%"></u>';
+  h+='</div><div class="barre-an-l"><span>0 %</span><span><b class="'+cl(c.cumul)+'">'+(c.nOk?pc(c.cumul,2):"—")+'</b> réalisé sur '+nf(CIBLE_AN*100,2)+' % visés ('+nf(pct,0)+' %)</span></div>'+
+    '<p class="aide" style="margin:10px 0 0">Les 12 repères sont les cibles de fin de chaque mois. Le rendement du mois tient compte de tes versements et retraits : un dépôt ne compte pas comme un gain.</p></div></section>';
+  if(c.pos===-1)h+='<div class="demo" style="background:var(--accent-soft);color:var(--ink);border-color:var(--line)">L\'objectif démarre le 1er janvier '+ANNEE+'. Tu peux déjà saisir ton point de départ.</div>';
+  h+='<section><h2>Valeur et trajectoire cible</h2><div class="carte">'+chartObj(c)+'</div></section>';
+  h+='<section><h2>Mois par mois <span class="n">objectif : +1 % chaque mois</span></h2><div class="mois-liste">'+c.rows.map(function(r){return ligneMois(r,c)}).join("")+'</div></section>';
+  h+='<div class="actions" style="margin-top:14px"><button type="button" class="btn" data-act="obj-depart">Modifier le point de départ</button></div>';
+  return h;
+}
+function formDepart(){
+  var o=P.obj27&&P.obj27.depart||{};
+  ouvrir('<h2>Point de départ au 1er janvier '+ANNEE+'</h2><p class="aide" style="margin:0">Indique la valeur totale de chaque compte en euros, liquidités comprises, telle que ton courtier l\'affiche au 1er janvier (ou à la clôture du 31 décembre).</p>'+
+    '<form id="fd" novalidate><div class="champs"><div class="champ"><label for="d-cto">Trade Republic (CTO), en €</label><input id="d-cto" type="number" step="any" min="0" inputmode="decimal" value="'+(o.cto!=null?o.cto:"")+'"></div>'+
+    '<div class="champ"><label for="d-pea">Bourse Direct (PEA), en €</label><input id="d-pea" type="number" step="any" min="0" inputmode="decimal" value="'+(o.pea!=null?o.pea:"")+'"></div></div>'+
+    '<div class="recap" id="d-recap" aria-live="polite"></div><p class="erreur" id="d-err" role="alert"></p><div class="pied"><button type="button" class="btn" data-act="fermer">Annuler</button><button type="submit" class="btn pri">Enregistrer</button></div></form>',function(){
+    function maj(){var a=num("#d-cto")||0,b=num("#d-pea")||0,t=a+b;$("#d-recap").innerHTML=t>0?'Total <b>'+eur(t,0)+'</b> · objectif fin '+ANNEE+' : <b>'+eur(t*(1+CIBLE_AN),0)+'</b> (+'+nf(CIBLE_AN*100,2)+' %), soit environ '+eur(t*TX,0)+' à gagner le premier mois.':""}
+    $("#d-cto").addEventListener("input",maj);$("#d-pea").addEventListener("input",maj);maj();
+    $("#fd").addEventListener("submit",function(ev){ev.preventDefault();
+      var a=num("#d-cto")||0,b=num("#d-pea")||0;
+      if(a<0||b<0||!(a+b>0))return void($("#d-err").textContent="Entre au moins une valeur positive.");
+      P.obj27=P.obj27||{releves:{}};P.obj27.releves=P.obj27.releves||{};P.obj27.depart={cto:a,pea:b};
+      var ok=sauver();fermer();if(!ok)alert("Impossible d'enregistrer sur cet appareil (navigation privée ?).");render();
+    });
+  });
+}
+function formReleve(key){
+  var c=calcObj();if(!c)return;
+  var m=parseInt(key.slice(5),10)-1,r=(P.obj27.releves||{})[key]||{},row=c.rows[m];
+  ouvrir('<h2>Relevé de '+MOIS[m].toLowerCase()+' '+ANNEE+'</h2><p class="aide" style="margin:0">Valeur de chaque compte en euros, liquidités comprises. Tu peux la mettre à jour en cours de mois ; le chiffre du dernier jour du mois fait foi.</p>'+
+    '<form id="fr" novalidate><div class="champs"><div class="champ"><label for="r-cto">Trade Republic (CTO), en €</label><input id="r-cto" type="number" step="any" min="0" inputmode="decimal" value="'+(r.cto!=null?r.cto:"")+'"></div>'+
+    '<div class="champ"><label for="r-pea">Bourse Direct (PEA), en €</label><input id="r-pea" type="number" step="any" min="0" inputmode="decimal" value="'+(r.pea!=null?r.pea:"")+'"></div>'+
+    '<div class="champ"><label for="r-ver">Versements du mois, en € (facultatif)</label><input id="r-ver" type="number" step="any" min="0" inputmode="decimal" value="'+(r.ver?r.ver:"")+'"><small>Argent ajouté sur les comptes.</small></div>'+
+    '<div class="champ"><label for="r-ret">Retraits du mois, en € (facultatif)</label><input id="r-ret" type="number" step="any" min="0" inputmode="decimal" value="'+(r.ret?r.ret:"")+'"><small>Argent retiré des comptes.</small></div></div>'+
+    '<div class="recap" id="r-recap" aria-live="polite"></div><p class="erreur" id="r-err" role="alert"></p><div class="pied">'+(r.cto!=null||r.pea!=null?'<button type="button" class="btn" data-act="releve-suppr" data-m="'+key+'">Supprimer</button>':"")+
+    '<button type="button" class="btn" data-act="fermer">Annuler</button><button type="submit" class="btn pri">Enregistrer</button></div></form>',function(){
+    function calc(){
+      var a=num("#r-cto")||0,b=num("#r-pea")||0,F=(num("#r-ver")||0)-(num("#r-ret")||0),fin=a+b,deb=row.debut,out=null;
+      if(fin>0&&deb>0){var ret=(fin-deb-F)/(deb+F/2)*100;out='Rendement du mois : <b class="'+cl(ret)+'">'+pc(ret,2)+'</b> pour un objectif de +1 % · valeur de départ du mois '+eur(deb,0)+', cible de fin de mois '+eur((m?c.rows[m-1].cible:c.S0)*(1+TX)+F,0)+'.'}
+      else if(fin>0)out='Le rendement de ce mois sera calculé quand le mois précédent aura son relevé.';
+      $("#r-recap").innerHTML=out||"";
+    }
+    ["#r-cto","#r-pea","#r-ver","#r-ret"].forEach(function(s){$(s).addEventListener("input",calc)});calc();
+    $("#fr").addEventListener("submit",function(ev){ev.preventDefault();
+      var a=num("#r-cto"),b=num("#r-pea"),v=num("#r-ver")||0,t=num("#r-ret")||0,er=$("#r-err");
+      if(a==null&&b==null)return void(er.textContent="Entre la valeur d'au moins un compte.");
+      if((a||0)<0||(b||0)<0||v<0||t<0)return void(er.textContent="Les montants doivent être positifs.");
+      if(!((a||0)+(b||0)>0))return void(er.textContent="La valeur totale doit être supérieure à 0.");
+      P.obj27.releves=P.obj27.releves||{};P.obj27.releves[key]={cto:a||0,pea:b||0,ver:v,ret:t};
+      var ok=sauver();fermer();if(!ok)alert("Impossible d'enregistrer sur cet appareil (navigation privée ?).");render();
+    });
+  });
+}
 function vuePerformance(){
   var st=statsTrades(),T=totaux();
-  var h='<div class="tete"><div><h1>Performance</h1><div class="sous">Résultat des trades clôturés, frais inclus.</div></div></div>';
+  var h='<div class="tete"><div><h1>Performance</h1><div class="sous">'+(S.perf==="trades"?"Résultat des trades clôturés, frais inclus.":"Objectif annuel de +1 % par mois, suivi mois par mois.")+'</div></div></div>'+
+    '<div class="outils"><div class="seg" role="group" aria-label="Affichage">'+[["objectif","Objectif "+ANNEE],["trades","Trades clôturés"]].map(function(x){return '<button type="button" data-act="perf" data-v="'+x[0]+'" aria-pressed="'+(S.perf===x[0])+'">'+x[1]+'</button>'}).join("")+'</div></div>';
+  if(S.perf!=="trades")return h+vueObjectif()+note();
   if(!st){
     return h+'<div class="vide"><b>Aucun trade clôturé</b>Quand tu vends une position, son résultat apparaît ici : gain cumulé, taux de réussite, journal des trades.<br><button type="button" class="btn pri" data-act="aller" data-t="portefeuille">Aller au portefeuille</button></div>'+note();
   }
@@ -1502,6 +1676,10 @@ document.addEventListener("click",function(e){
     var fin=function(){b.textContent="Copié";setTimeout(function(){b.textContent=lab},1400)};
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t2).then(fin,function(){window.prompt("Copie le ticker :",t2)});else window.prompt("Copie le ticker :",t2);return}
   if(a==="live"){actualiser();return}
+  if(a==="perf"){S.perf=b.getAttribute("data-v");render();return}
+  if(a==="obj-depart"){formDepart();return}
+  if(a==="releve"){formReleve(b.getAttribute("data-m"));return}
+  if(a==="releve-suppr"){var kk=b.getAttribute("data-m");if(confirm("Supprimer ce relevé ?")){delete P.obj27.releves[kk];sauver();fermer();render()}return}
   if(a==="theme"){changerTheme();return}
   if(a==="fermer"){fermer();return}
   if(a==="ajout"){var c=b.getAttribute("data-code"),s=c&&D.signaux.filter(function(x){return x.c===c})[0];formPosition(null,s?{code:c,stop:s.stop,obj:s.obj}:{});return}
@@ -1516,7 +1694,7 @@ document.addEventListener("click",function(e){
     try{o=JSON.parse($("#io-t").value)}catch(x){er.textContent="Ce texte n'est pas un portefeuille exporté valide.";return}
     if(!o||!Array.isArray(o.positions)||!Array.isArray(o.trades)){er.textContent="Ce texte n'est pas un portefeuille exporté valide.";return}
     if(!confirm("Remplacer le portefeuille de cet appareil par ces données ("+o.positions.length+" position(s), "+o.trades.length+" trade(s)) ?"))return;
-    P={positions:o.positions,trades:o.trades};sauver();fermer();render();
+    P={positions:o.positions,trades:o.trades};if(o.obj27&&o.obj27.depart)P.obj27=o.obj27;sauver();fermer();render();
   }
 });
 document.addEventListener("DOMContentLoaded",function(){});
