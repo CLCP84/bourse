@@ -1,0 +1,23 @@
+name: Rappel fin de mois
+on:
+  schedule:
+    - cron: "30 17 26-31 * *"
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Envoyer un rappel de test"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  rappel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python rappel_mois.py ${{ inputs.test && '--test' || '' }}
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
