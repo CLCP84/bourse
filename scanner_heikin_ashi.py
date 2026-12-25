@@ -1777,7 +1777,7 @@ function analyseSim(Sm){
   return h+'</section>';
 }
 
-var COUL_VAR=["#8a94a6","#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777"];
+var COUL_VAR=["#8a94a6","#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d"];
 function chartVar(V,Sm){
   var id="g"+(++gid),W=chartW(),H=240,L=50,R=14,T=14,B=30;
   var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+(ESS()?Math.max(100*864e5,(new Date(Sm.derniere+"T00:00:00Z").getTime()-t0)*1.08):365*864e5);
@@ -2178,6 +2178,8 @@ PALIERS_SIM = [(0.5, 0.05), (1.0, 0.08), (1.5, 0.12), (2.0, 0.17), (3.0, 0.23), 
 PERTE_MAX_SIM = 0.015        # perte maximale si le stop est touché : 1,5 % du capital (réduit la taille si le stop est très éloigné)
 FRAIS_SIM = 0.001            # frais à l'achat et à la vente (0,1 %)
 DUREE_MAX_SIM = 30           # séances maximum de détention : sortie à la clôture au-delà
+TENDANCE_LONGUE_SEANCES = 126   # 6 mois de bourse
+TENDANCE_LONGUE_PART = 0.70      # part minimale des séances au-dessus de la MM50 sur ces 6 mois
 PARAMS_SIM = {"capital": CAPITAL_SIM, "paliers": [[None if b == float("inf") else b, p] for b, p in PALIERS_SIM], "perte_max": PERTE_MAX_SIM,
               "frais": FRAIS_SIM, "duree": DUREE_MAX_SIM}
 
@@ -2218,6 +2220,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     opts = opts or {}
     stop_min, taille_fixe, confirmation = opts.get("stop_min"), opts.get("taille_fixe"), int(opts.get("confirmation") or 0)
     sortie_sig, duree_max = opts.get("sortie_signal"), int(opts.get("duree_max") or DUREE_MAX_SIM)
+    tend_longue = bool(opts.get("tendance_longue"))
     debut = pd.Timestamp(debut or DEBUT_SIM)
     dates = sorted({d for df in donnees.values() for d in df.index})
     sortie = {"debut": debut.strftime("%Y-%m-%d"), "params": PARAMS_SIM, "equity": [], "trades": [], "ouvertes": [],
@@ -2247,8 +2250,15 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     for code, a in analyses.items():
         df = donnees[code]
         sel = a.index[(a.signal.values) & (a.index >= depart_signaux)]
+        if tend_longue and len(sel):
+            # tendance haussière sur 6 mois (126 séances) : MM50 plus haute qu'il y a 6 mois et cours au-dessus de la MM50 au moins 70 % du temps
+            part = (df.Close > a.mm50).astype(float).rolling(TENDANCE_LONGUE_SEANCES).mean()
+            haute = a.mm50 > a.mm50.shift(TENDANCE_LONGUE_SEANCES)
+            tendance_ok = (part >= TENDANCE_LONGUE_PART) & haute
         for d in sel:
             i = df.index.get_loc(d)
+            if tend_longue and not bool(tendance_ok.iloc[i]):
+                continue
             n = niveaux(float(df.Close.iloc[i]), float(df.Low.iloc[i]), float(a.mm50.iloc[i]))
             signaux.setdefault(code, {})[d] = (n["stop"], n["objectif"], float(df.High.iloc[i]))
     pos, cash, attente, trades, equity = {}, CAPITAL_SIM, [], [], []
@@ -2408,6 +2418,9 @@ VARIANTES_SIM = [
     ("sortie_obj", "Idem, signal de vente seulement après la MM50",
      "Comme la précédente, mais le signal de vente ne compte qu'une fois la MM50 atteinte ; avant, seul le stop protège.",
      {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "apres_objectif", "duree_max": 60}),
+    ("sortie_6m", "Sortie sur doji rouge + tendance sur 6 mois",
+     "Comme « sortie sur doji rouge », mais on n'achète que si l'action est en tendance haussière depuis 6 mois : MM50 plus haute qu'il y a 6 mois, et cours au-dessus de la MM50 au moins 70 % des séances.",
+     {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "toujours", "duree_max": 60, "tendance_longue": True}),
 ]
 
 
