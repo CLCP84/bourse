@@ -1041,6 +1041,10 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 @media (max-width:420px){.ms-col b{font-size:19px}.ms-c{gap:8px}}
 
 .ms-un{grid-template-columns:1fr}
+
+.stat{margin-bottom:12px}
+.stat h3{margin:0 0 8px;font-size:15px}
+.stat table small{color:var(--ink2)}
 """
 
 JS = r"""(function(){
@@ -1742,6 +1746,36 @@ function carteMois(m,c){
   }
   return h+'</div>';
 }
+
+function ligneStat(Sm,lib,ts){
+  var n=ts.length;if(!n)return "";
+  var g=ts.filter(function(t){return t.pct>0}),p=ts.filter(function(t){return t.pct<=0}),mv=moyenne(ts.map(function(t){return t.pct})),imp=sum(ts.map(function(t){return t.eur}))/Sm.params.capital*100;
+  return '<tr><td>'+lib+(n<8?' <small>(peu de trades)</small>':'')+'</td><td>'+n+'</td><td>'+nf(g.length/n*100,0)+' %</td><td>'+(g.length?pc(moyenne(g.map(function(t){return t.pct})),1):"—")+'</td><td>'+(p.length?pc(moyenne(p.map(function(t){return t.pct})),1):"—")+'</td><td class="'+cl(mv)+'"><b>'+pc(mv,2)+'</b></td><td class="'+cl(imp)+'">'+(imp>=0?"+":"−")+nf(Math.abs(imp),2)+' pt</td></tr>';
+}
+function tableStat(Sm,titre,groupes){
+  var lignes=groupes.map(function(g){return ligneStat(Sm,g[0],Sm.trades.filter(g[1]))}).join("");
+  return '<div class="carte stat"><h3>'+titre+'</h3><div class="tw"><table><tr><th></th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Par trade</th><th>Impact</th></tr>'+lignes+'</table></div></div>';
+}
+function analyseSim(Sm){
+  var T=Sm.trades;if(!T.length)return "";
+  var g=T.filter(function(t){return t.pct>0}),p=T.filter(function(t){return t.pct<=0});
+  var mg=g.length?moyenne(g.map(function(t){return t.pct})):0,mp=p.length?Math.abs(moyenne(p.map(function(t){return t.pct}))):0;
+  var seuil=mg+mp?mp/(mg+mp)*100:null,taux=g.length/T.length*100;
+  var h='<section><h2>Où le simulateur gagne et perd</h2><p class="aide" style="margin:0 0 10px">Mesure seulement : rien n\'est modifié dans les règles. « Impact » = ce que la catégorie ajoute ou retire au capital, en points.</p>';
+  if(seuil!=null)h+='<div class="carte stat"><p style="margin:0;line-height:1.5">Avec un gain moyen de <b>'+pc(mg,1)+'</b> et une perte moyenne de <b>'+pc(-mp,1)+'</b>, il faudrait environ <b>'+nf(seuil,0)+' %</b> de trades gagnants pour ne pas perdre d\'argent. Le simulateur en a <b>'+nf(taux,0)+' %</b>.</p></div>';
+  var pal=Sm.params.paliers,prev=null,gp=pal.map(function(x,i){var lo=prev,hi=x[0];prev=hi;var lib=lo==null?"moins de "+nf(hi,1):(hi==null?nf(lo,1)+" et plus":nf(lo,1)+" à "+nf(hi,1));
+    return [lib+" ("+nf(x[1]*100,0)+" % du capital)",function(t){return (lo==null||t.r>=lo)&&(hi==null||t.r<hi)}]});
+  h+=tableStat(Sm,"Par rapport gain/risque du signal",gp);
+  var ds=function(t){return (t.pe-t.stop)/t.pe*100};
+  h+=tableStat(Sm,"Par distance entre l\'achat et le stop",[["moins de 2 %",function(t){return ds(t)<2}],["de 2 à 4 %",function(t){return ds(t)>=2&&ds(t)<4}],["de 4 à 6 %",function(t){return ds(t)>=4&&ds(t)<6}],["6 % et plus",function(t){return ds(t)>=6}]]);
+  h+=tableStat(Sm,"Par durée de détention",[["1 à 2 séances",function(t){return t.j<=2}],["3 à 5 séances",function(t){return t.j>=3&&t.j<=5}],["6 à 10 séances",function(t){return t.j>=6&&t.j<=10}],["11 à 20 séances",function(t){return t.j>=11&&t.j<=20}],["plus de 20 séances",function(t){return t.j>20}]]);
+  h+=tableStat(Sm,"Par motif de sortie",[["stop touché",function(t){return t.motif==="stop"}],["objectif atteint",function(t){return t.motif==="objectif"}],["durée maximale",function(t){return t.motif==="durée"}]]);
+  var st=T.filter(function(t){return t.motif==="stop"}),gap=st.filter(function(t){return t.ps<t.stop*0.9995});
+  if(st.length)h+='<p class="aide" style="margin:-4px 0 12px">Sur '+st.length+' stop'+(st.length>1?"s":"")+' touché'+(st.length>1?"s":"")+', '+gap.length+' '+(gap.length>1?"ont été exécutés":"a été exécuté")+' en gap (sous le niveau du stop). Perte moyenne des stops : '+pc(moyenne(st.map(function(t){return t.pct})),1)+', pour '+pc(-moyenne(st.map(function(t){return (t.pe-t.stop)/t.pe*100})),1)+' prévus (hors frais et gaps).</p>';
+  var zs={};T.forEach(function(t){zs[ZONE(t.c)||"Autre"]=1});
+  h+=tableStat(Sm,"Par marché",Object.keys(zs).sort().map(function(z){return [z,function(t){return (ZONE(t.c)||"Autre")===z}]}));
+  return h+'</section>';
+}
 function chartSim(c){
   var Sm=SIM(),cap=Sm.params.capital,id="g"+(++gid),W=chartW(),H=220,L=50,R=14,T=14,B=30;
   var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+(ESS()?Math.max(100*864e5,(new Date(Sm.derniere+"T00:00:00Z").getTime()-t0)*1.08):365*864e5);
@@ -1798,6 +1832,7 @@ function vueSimulateur(){
   if(vs+vt)h+='<p class="aide" style="margin:0 0 10px">Mois gagnés depuis le début : simulateur '+vs+', toi '+vt+'.</p>';
   h+=(nClos<20?'<p class="aide" style="margin:0 0 10px">Avec '+nClos+' trade'+(nClos>1?"s":"")+' clos, le hasard pèse encore beaucoup : un mois ne prouve rien. Attends au moins 3 à 6 mois, et une vingtaine de trades, avant de changer ta façon de faire.</p>':"");
   h+=mois.map(function(m){return carteMois(m,c)}).join("")+'</section>';
+  h+=analyseSim(Sm);
   var o=Sm.ouvertes;
   h+='<section><h2>Positions ouvertes du simulateur <span class="n">'+o.length+'</span></h2>';
   h+=o.length?'<div class="tw"><table><tr><th>Action</th><th>Achat</th><th>Taille</th><th>Stop</th><th>Objectif</th><th>Cours</th><th>Résultat</th><th>Durée</th></tr>'+o.map(function(x){return '<tr><td>'+esc(NOM(x.c))+' <span class="tick">'+esc(TICK(x.c))+'</span></td><td>'+fd(x.de)+"<br>"+pxSim(x.c,x.pe,x.fe)+'</td><td>'+nf(x.tp,0)+' %'+(K?'<br><small>≈ '+eur(x.tp/100*K,0)+'</small>':'')+'<br><small>gain/risque '+nf(x.r,1)+'</small></td><td>'+nf(x.stop)+" "+dev(x.c)+'</td><td>'+nf(x.obj)+" "+dev(x.c)+'</td><td>'+nf(x.now)+" "+dev(x.c)+'</td><td class="'+cl(x.pct)+'"><b>'+pc(x.pct,1)+'</b></td><td>'+x.j+' séance'+(x.j>1?"s":"")+'</td></tr>'}).join("")+'</table></div>':'<div class="vide">Aucune position ouverte.</div>';
