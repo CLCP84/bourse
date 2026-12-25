@@ -1039,6 +1039,8 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .regles ul{margin:10px 0 0;padding-left:18px;color:var(--ink2);line-height:1.5}
 .regles li{margin-bottom:6px}
 @media (max-width:420px){.ms-col b{font-size:19px}.ms-c{gap:8px}}
+
+.ms-un{grid-template-columns:1fr}
 """
 
 JS = r"""(function(){
@@ -1660,6 +1662,10 @@ function paliersTxt(Sm,K){
   return p.map(function(x){var t=prev==null?"moins de "+nf(x[0],1):(x[0]==null?nf(prev,1)+" et plus":"de "+nf(prev,1)+" à "+nf(x[0],1));prev=x[0];
     return t+" : "+nf(x[1]*100,0)+" % du capital"+(K?" (≈ "+eur(x[1]*K,0)+")":"")}).join(" ; ");
 }
+function SIM(){return S.sv==="essai"?D.essai:D.sim}
+function ESS(){return S.sv==="essai"}
+function capEssai(){try{return +localStorage.getItem("essai_cap_ha")||null}catch(e){return null}}
+function simK(){return ESS()?(simCapital()||capEssai()):simCapital()}
 function simCapital(){var o=P.obj27;return o&&o.depart?totRel(o.depart):null}
 function libMois(k){var a=k.split("-");return MOIS[+a[1]-1]+" "+a[0]}
 function dEur(c,x,f){return c.endsWith(".PA")?x:x/f}
@@ -1667,7 +1673,7 @@ function pxSim(c,x,f){return nf(x)+" "+dev(c)+(dev(c)==="$"&&f?' <small>≈ '+eu
 function moyenne(a){return a.length?sum(a)/a.length:null}
 function statsLigne(n,w,m){return n?n+" trade"+(n>1?"s":"")+" clos, "+w+" gagnant"+(w>1?"s":"")+(m!=null?", moyenne "+pc(m,1):""):"aucun trade clos"}
 function simMois(m){
-  var Sm=D.sim,ts=Sm.trades.filter(function(t){return t.ds.slice(0,7)===m});
+  var Sm=SIM(),ts=Sm.trades.filter(function(t){return t.ds.slice(0,7)===m});
   return {ts:ts,n:ts.length,w:ts.filter(function(t){return t.pct>0}).length,moy:moyenne(ts.map(function(t){return t.pct})),eur:sum(ts.map(function(t){return t.eur}))};
 }
 function moiTrades(m){
@@ -1676,11 +1682,11 @@ function moiTrades(m){
   return {ts:ts,n:ts.length,w:ts.filter(function(x){return x.pnl>0}).length,moy:moyenne(pp.map(function(x){return x.pnlPct})),eur:sum(ts.map(function(x){return x.pnl}))};
 }
 function simPrisMois(m){
-  var Sm=D.sim,a=m+"-01",b=m+"-31";
+  var Sm=SIM(),a=m+"-01",b=m+"-31";
   return Sm.trades.filter(function(t){return t.de>=a&&t.de<=b}).map(function(t){return {c:t.c,t:t}}).concat(
     Sm.ouvertes.filter(function(o){return o.de>=a&&o.de<=b}).map(function(o){return {c:o.c,o:o}}));
 }
-function simAvait(code,m){var Sm=D.sim,b=m+"-31",a=m+"-01";return Sm.trades.some(function(t){return t.c===code&&t.de<=b&&t.ds>=a})||Sm.ouvertes.some(function(o){return o.c===code&&o.de<=b})}
+function simAvait(code,m){var Sm=SIM(),b=m+"-31",a=m+"-01";return Sm.trades.some(function(t){return t.c===code&&t.de<=b&&t.ds>=a})||Sm.ouvertes.some(function(o){return o.c===code&&o.de<=b})}
 function jaiAvait(code,m){var b=m+"-31",a=m+"-01";return P.trades.some(function(x){return x.code===code&&(x.dateAchat||"")<=b&&(x.dateVente||"9")>=a})||P.positions.some(function(p){return p.code===code&&(p.date||"")<=b})}
 function mesAchatsMois(m){
   var a=m+"-01",b=m+"-31",o=[];
@@ -1702,11 +1708,12 @@ function ligneSim(e){
 function pctDe(e,sim){if(!e)return null;if(sim)return e.t?e.t.pct:e.o.pct;if(e.t)return e.t.pnlPct;var v=valeur(e.p);return v?v.latentPct:null}
 function puces(l,sim){var h=l.slice(0,8).map(function(e){var p=pctDe(e,sim);return '<span class="chip-s">'+esc(NOM(e.c))+' '+(p!=null?'<b class="'+cl(p)+'">'+pc(p,1)+'</b>':"")+'</span>'}).join("");return h+(l.length>8?' <span class="chip-s">+ '+(l.length-8)+' autres</span>':"")}
 function carteMois(m,c){
-  var Sm=D.sim,sm=simMois(m),mo=Sm.mois[m],K=simCapital(),moi=moiTrades(m);
+  var Sm=SIM(),sm=simMois(m),mo=Sm.mois[m],K=simK(),moi=moiTrades(m);
   var row=c?c.rows.filter(function(r){return r.key===m})[0]:null,mine=row&&row.ret!=null?row.ret:null;
   var cours=m===Sm.derniere.slice(0,7);
   var ecart=mine!=null?mine-mo.ret:null,gagnant=ecart==null?null:(Math.abs(ecart)<0.3?"egal":(ecart>0?"toi":"sim"));
   var h='<div class="carte ms"><div class="ms-t"><b>'+libMois(m)+'</b>'+(cours?'<span class="badge-o encours">En cours</span>':"")+'</div>';
+  if(ESS())return h+'<div class="ms-c ms-un"><div class="ms-col"><span class="ms-l">Simulateur</span><b class="'+cl(mo.ret)+'">'+pc(mo.ret,2)+'</b><small>'+(K?eurS(mo.ret/100*K,0)+" sur "+eur(K,0)+" · ":"")+statsLigne(sm.n,sm.w,sm.moy)+'</small></div></div></div>';
   h+='<div class="ms-c"><div class="ms-col"><span class="ms-l">Simulateur</span><b class="'+cl(mo.ret)+'">'+pc(mo.ret,2)+'</b><small>'+(K?eurS(mo.ret/100*K,0)+" sur ton capital · ":"")+statsLigne(sm.n,sm.w,sm.moy)+'</small></div>'+
     '<div class="ms-col"><span class="ms-l">Toi</span><b class="'+(mine==null?"":cl(mine))+'">'+(mine==null?"—":pc(mine,2))+'</b><small>'+(mine==null?"relevé du mois non saisi · ":(row.gainReel!=null?eurS(row.gainReel,0)+" · ":""))+statsLigne(moi.n,moi.w,moi.moy)+'</small></div></div>';
   var v;
@@ -1736,8 +1743,8 @@ function carteMois(m,c){
   return h+'</div>';
 }
 function chartSim(c){
-  var Sm=D.sim,cap=Sm.params.capital,id="g"+(++gid),W=chartW(),H=220,L=50,R=14,T=14,B=30;
-  var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+365*864e5;
+  var Sm=SIM(),cap=Sm.params.capital,id="g"+(++gid),W=chartW(),H=220,L=50,R=14,T=14,B=30;
+  var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+(ESS()?Math.max(100*864e5,(new Date(Sm.derniere+"T00:00:00Z").getTime()-t0)*1.08):365*864e5);
   var pts=[{t:t0,y:0,d:Sm.debut}].concat(Sm.equity.map(function(e){return {t:new Date(e[0]+"T00:00:00Z").getTime(),y:(e[1]/cap-1)*100,d:e[0]}}));
   var me=[];if(c)c.rows.forEach(function(r){if(r.cum!=null){var a=r.key.split("-");me.push({t:Date.UTC(+a[0],+a[1],0),y:r.cum,l:MOIS[+a[1]-1]})}});
   var ys=pts.map(function(p){return p.y}).concat(me.map(function(p){return p.y})),lo=Math.min(0,Math.min.apply(null,ys)),hi=Math.max(0,Math.max.apply(null,ys)),pad=(hi-lo)*.12||1;if(lo<0)lo-=pad;hi+=pad;
@@ -1746,7 +1753,7 @@ function chartSim(c){
   var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Rendement cumulé du simulateur et du portefeuille">';
   ticks(lo,hi,4).forEach(function(v){s+='<line class="'+(v===0?"base":"grid")+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+nf(v,0)+' %</text>'});
   var ini=["J","F","M","A","M","J","J","A","S","O","N","D"],d0=new Date(t0);
-  for(var i=0;i<12;i++){var tm=Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth()+i,1),mm=new Date(tm).getUTCMonth();if(tm>=t0)s+='<text x="'+X(tm+15*864e5).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+ini[mm]+'</text>'}
+  for(var i=0;i<12;i++){var tm=Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth()+i,1),mm=new Date(tm).getUTCMonth();if(tm>=t0&&tm<t1)s+='<text x="'+X(tm+15*864e5).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+ini[mm]+'</text>'}
   s+=tr(pts,"ligne-i")+tr(me,"ligne-g");
   var parM={};pts.forEach(function(p){parM[p.d.slice(0,7)]=p});
   Object.keys(parM).forEach(function(k){var p=parM[k];if(k===Sm.debut.slice(0,7)&&p.d===Sm.debut)return;s+='<circle class="pt-i" r="4" cx="'+X(p.t).toFixed(1)+'" cy="'+Y(p.y).toFixed(1)+'" data-tip="'+esc("Simulateur · "+fd(p.d)+" · "+pc(p.y,2))+'"/>'});
@@ -1757,8 +1764,11 @@ function chartSim(c){
   return '<div class="graph" id="'+id+'">'+s+'</div><div class="legende-o"><span><i class="l-i"></i>Simulateur (chaque jour)</span>'+(me.length?'<span><i class="l-r"></i>Toi, fin de mois (hors versements)</span>':"")+'</div>';
 }
 function vueSimulateur(){
-  var Sm=D.sim,K=simCapital();
-  var h='<div class="tete"><div><h1>Simulateur</h1><div class="sous">Un portefeuille fictif applique la méthode à la lettre. Compare-le au tien.</div></div></div>';
+  if(!S.sv)S.sv=(D.sim&&D.sim.demarre)||!D.essai?"officiel":"essai";
+  var Sm=SIM(),K=simK(),E=ESS();
+  var h='<div class="tete"><div><h1>Simulateur</h1><div class="sous">Un portefeuille fictif applique la méthode à la lettre. Compare-le au tien.</div></div></div>'+
+    (D.essai?'<div class="outils"><div class="seg" role="group" aria-label="Affichage">'+[["officiel","Simulateur 2027"],["essai","Essai sur le passé"]].map(function(x){return '<button type="button" data-act="sv" data-v="'+x[0]+'" aria-pressed="'+(S.sv===x[0])+'">'+x[1]+'</button>'}).join("")+'</div></div>':"");
+  if(E&&Sm)h+='<p class="aide" style="margin:10px 0 0"><b>Essai sur le passé.</b> Les signaux réels depuis le '+fd(Sm.debut)+' sont rejoués avec les règles ci-dessous, pour voir à quoi ressemble le simulateur avant le 4 janvier. Ce n\'est pas une preuve que la méthode marchera : la liste d\'actions est celle d\'aujourd\'hui et la période est courte. Aucune comparaison avec toi, tu n\'avais pas encore de point de départ.</p>'+(K?'<p class="aide" style="margin:6px 0 0">Montants calculés sur '+eur(K,0)+(simCapital()?" (ton point de départ).":'. <button type="button" class="lien" data-act="essai-cap">Changer</button>')+'</p>':'<p class="aide" style="margin:6px 0 0"><button type="button" class="lien" data-act="essai-cap">Voir les montants en euros</button> pour un capital de ton choix.</p>');
   var regles='<details class="regles"><summary>Règles du simulateur</summary><ul>'+
     '<li>Il part du même capital que toi au 1er janvier (en pourcentage : le résultat est appliqué à ton point de départ saisi dans Performance).</li>'+
     '<li>Il achète à l\'ouverture de la séance qui suit chaque alerte doji, avec le stop et l\'objectif de l\'alerte.</li>'+
@@ -1768,18 +1778,22 @@ function vueSimulateur(){
     '<li>Frais de '+nf(Sm?Sm.params.frais*100:0.1,1)+' % à l\'achat et à la vente. Les cours de Yahoo sont quotidiens : un résultat réel peut différer.</li></ul></details>';
   if(!Sm)return h+'<div class="vide"><b>Simulateur indisponible</b>Le calcul n\'a pas abouti dans cette mise à jour. Relance « Tableau de bord » dans GitHub ; si le message revient, regarde la ligne « simulateur » du journal.</div>'+regles+note();
   if(!Sm.demarre)return h+'<div class="vide"><b>Le simulateur démarre à la première séance de 2027</b>Les signaux de la dernière séance de 2026 seront achetés à l\'ouverture de la séance suivante. Ensuite, la courbe, les trades et le débrief mensuel apparaîtront ici.</div>'+regles+note();
-  var c=calcObj(),last=Sm.equity.length?Sm.equity[Sm.equity.length-1]:null,cum=last?(last[1]/Sm.params.capital-1)*100:0;
+  var c=E?null:calcObj(),last=Sm.equity.length?Sm.equity[Sm.equity.length-1]:null,cum=last?(last[1]/Sm.params.capital-1)*100:0;
   var nClos=Sm.trades.length,gagn=Sm.trades.filter(function(t){return t.pct>0}).length;
   var lm=c?c.rows.filter(function(r){return r.cum!=null&&Sm.mois[r.key]}).pop():null;
   var mine=lm?lm.cum:null,sCmp=lm?(Sm.mois[lm.key].fin/Sm.params.capital-1)*100:null;
-  h+='<div class="kpis">'+tuile("Simulateur depuis le début",pc(cum,2),(K?eurS(cum/100*K,0)+" sur ton capital":"à fin "+fd(last?last[0]:""))+"",cl(cum))+
+  if(E){var tc=Sm.trades;h+='<div class="kpis">'+tuile("Simulateur depuis le "+fd(Sm.debut),pc(cum,2),K?eurS(cum/100*K,0)+" sur "+eur(K,0):"à fin "+fd(last?last[0]:""),cl(cum))+
+    tuile("Trades clos",String(nClos),nClos?gagn+" gagnant"+(gagn>1?"s":"")+" sur "+nClos+" ("+nf(gagn/nClos*100,0)+" %)":"aucun pour l'instant","")+
+    tuile("Gain moyen d\'un trade gagnant",nClos&&gagn?pc(moyenne(tc.filter(function(t){return t.pct>0}).map(function(t){return t.pct})),1):"—","perte moyenne des autres : "+(nClos-gagn?pc(moyenne(tc.filter(function(t){return t.pct<=0}).map(function(t){return t.pct})),1):"—"),"")+
+    tuile("Positions ouvertes",String(Sm.ouvertes.length),"au dernier cours connu","")+'</div>';}
+  else h+='<div class="kpis">'+tuile("Simulateur depuis le début",pc(cum,2),(K?eurS(cum/100*K,0)+" sur ton capital":"à fin "+fd(last?last[0]:""))+"",cl(cum))+
     tuile("Toi",mine==null?"—":pc(mine,2),mine==null?"saisis tes relevés dans Performance":"à fin "+MOIS[+lm.key.slice(5)-1].toLowerCase()+", hors versements",mine==null?"":cl(mine))+
     tuile("Écart",mine==null?"—":(mine-sCmp>=0?"+":"−")+nf(Math.abs(mine-sCmp),2)+" pt",mine==null?"à calculer":"toi moins simulateur, même date",mine==null?"":cl(mine-sCmp))+
     tuile("Positions ouvertes",String(Sm.ouvertes.length),statsLigne(nClos,gagn,moyenne(Sm.trades.map(function(t){return t.pct}))),"")+'</div>';
-  if(!K)h+='<p class="aide" style="margin:10px 0 0">Saisis ton point de départ (Performance &gt; Objectif) pour voir les montants en euros sur ton capital.</p>';
+  if(!K&&!E)h+='<p class="aide" style="margin:10px 0 0">Saisis ton point de départ (Performance &gt; Objectif) pour voir les montants en euros sur ton capital.</p>';
   h+='<section><h2>Courbe comparée</h2><div class="carte">'+chartSim(c)+'</div></section>';
   var mois=Object.keys(Sm.mois).sort().reverse();
-  h+='<section><h2>Débrief mensuel</h2>';
+  h+='<section><h2>'+(E?'Mois par mois':'Débrief mensuel')+'</h2>';
   var vs=0,vt=0;if(c)Object.keys(Sm.mois).forEach(function(m){var r=c.rows.filter(function(x){return x.key===m})[0];if(r&&r.ret!=null){var e=r.ret-Sm.mois[m].ret;if(Math.abs(e)>=0.3){if(e>0)vt++;else vs++}}});
   if(vs+vt)h+='<p class="aide" style="margin:0 0 10px">Mois gagnés depuis le début : simulateur '+vs+', toi '+vt+'.</p>';
   h+=(nClos<20?'<p class="aide" style="margin:0 0 10px">Avec '+nClos+' trade'+(nClos>1?"s":"")+' clos, le hasard pèse encore beaucoup : un mois ne prouve rien. Attends au moins 3 à 6 mois, et une vingtaine de trades, avant de changer ta façon de faire.</p>':"");
@@ -1935,6 +1949,8 @@ document.addEventListener("click",function(e){
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t2).then(fin,function(){window.prompt("Copie le ticker :",t2)});else window.prompt("Copie le ticker :",t2);return}
   if(a==="live"){actualiser();return}
   if(a==="perf"){S.perf=b.getAttribute("data-v");render();return}
+  if(a==="sv"){S.sv=b.getAttribute("data-v");render();return}
+  if(a==="essai-cap"){var v=prompt("Capital pour l'essai, en euros :",String(capEssai()||""));if(v!==null){try{localStorage.setItem("essai_cap_ha",String(parseFloat(String(v).replace(/\s/g,"").replace(",","."))||""))}catch(e){}render()}return}
   if(a==="idx"){S.idx=b.getAttribute("data-v");render();return}
   if(a==="telecharger"){telecharger();return}
   if(a==="obj-depart"){formDepart();return}
@@ -2091,6 +2107,7 @@ def telecharger(codes):
 # Il est recalculé en entier à chaque mise à jour de la page à partir des cours (résultat identique
 # tant que Yahoo ne corrige pas ses données), sans fichier d'état.
 # ---------------------------------------------------------------------------------------------
+ESSAI_DEBUT = "2026-09-01"    # essai sur le passé : mêmes règles, rejouées sur les cours réels depuis cette date
 DEBUT_SIM = "2027-01-01"     # point de départ : les signaux de la dernière séance de 2026 sont achetés à la 1re séance de 2027
 CAPITAL_SIM = 100000.0       # capital fictif de référence (le résultat est lu en %, la page l'applique à ton capital)
 # taille de la position (part du capital) selon le rapport gain/risque au prix d'achat : (borne haute du rapport, part du capital)
@@ -2387,17 +2404,20 @@ def indices_mensuels(demo):
     return sortie
 
 
-def simulation(donnees, analyses, taux, demo):
+def simulation(donnees, analyses, taux, demo, essai=False):
     try:
-        s = simuler(donnees, analyses, taux, demo, DEBUT_DEMO if demo else None)
-        DIAG["sim_trades"], DIAG["sim_ouvertes"] = len(s["trades"]), len(s["ouvertes"])
+        debut = (ESSAI_DEMO if essai else DEBUT_DEMO) if demo else (ESSAI_DEBUT if essai else None)
+        s = simuler(donnees, analyses, taux, demo, debut)
+        cle = "essai_" if essai else "sim_"
+        DIAG[cle + "trades"], DIAG[cle + "ouvertes"] = len(s["trades"]), len(s["ouvertes"])
         return s
     except Exception as e:                      # le simulateur ne doit jamais empêcher la page de se construire
-        DIAG["sim_erreur"] = f"{type(e).__name__}: {e}"[:160]
+        DIAG["sim_erreur" if not essai else "essai_erreur"] = f"{type(e).__name__}: {e}"[:160]
         return None
 
 
-DEBUT_DEMO = (dt.date.today() - dt.timedelta(days=200)).isoformat()      # en démonstration : démarre il y a 200 jours
+DEBUT_DEMO = (dt.date.today() - dt.timedelta(days=200)).isoformat()
+ESSAI_DEMO = (dt.date.today() - dt.timedelta(days=100)).isoformat()      # en démonstration : démarre il y a 200 jours
 
 
 def construire_donnees(donnees, zones, demo, taux=None):
@@ -2447,7 +2467,7 @@ def construire_donnees(donnees, zones, demo, taux=None):
     DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
     return {"evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
-            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
+            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
@@ -2483,6 +2503,10 @@ def main():
     elif "sim_trades" in DIAG:
         print(f"VERIFICATION : simulateur : {DIAG['sim_trades']} trade(s) clos, {DIAG['sim_ouvertes']} position(s) ouverte(s)"
               + (" ; taux EUR/USD du jour utilisé faute d'historique" if DIAG.get("sim_fx_fixe") else ""))
+    if "essai_erreur" in DIAG:
+        print("VERIFICATION : essai sur le passé en erreur : " + DIAG["essai_erreur"])
+    elif "essai_trades" in DIAG:
+        print(f"VERIFICATION : essai sur le passé depuis {ESSAI_DEBUT} : {DIAG['essai_trades']} trade(s) clos, {DIAG['essai_ouvertes']} position(s) ouverte(s)")
     print(f"VERIFICATION : date du serveur (UTC) {dt.datetime.now(dt.timezone.utc):%d/%m/%Y %H:%M}")
     if "retard_avant" in DIAG:
         print(f"VERIFICATION : rattrapage des bougies en retard : {DIAG['retard_avant']} avant, "
