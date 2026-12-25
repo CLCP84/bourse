@@ -1045,6 +1045,10 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .stat{margin-bottom:12px}
 .stat h3{margin:0 0 8px;font-size:15px}
 .stat table small{color:var(--ink2)}
+
+.graph .pt-c{fill:var(--ink2);stroke:var(--surface);stroke-width:1.5}
+.stat tr.off td{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.stat tr.off td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 """
 
 JS = r"""(function(){
@@ -1798,10 +1802,10 @@ function chartVar(V,Sm){
 }
 function blocVariantes(Sm){
   var V=D.variantes&&D.variantes[ESS()?"essai":"officiel"];if(!V||!V.length)return "";
-  var h='<section><h2>Comparer des variantes de règles</h2><p class="aide" style="margin:0 0 10px">Les mêmes signaux, rejoués avec d\'autres règles. <b>Rien n\'est modifié dans le simulateur ci-dessus.</b> « Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise. Si une variante va mieux, ce n\'est pas une preuve : on peut toujours trouver une règle qui améliore le passé. Le plus sûr est de choisir avant le 4 janvier, puis de ne plus changer et de juger sur 2027.</p><div class="carte stat">'+chartVar(V,Sm)+
+  var h='<section><h2>Comparer des variantes de règles</h2><p class="aide" style="margin:0 0 10px">Les mêmes signaux, rejoués avec d\'autres règles. La ligne <b>Règles officielles 2027</b> est celle du simulateur ci-dessus ; les autres sont des témoins et ne changent rien. « Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise. Si une variante va mieux, ce n\'est pas une preuve : on peut toujours trouver une règle qui améliore le passé. Les règles officielles sont figées pour 2027 : seul le résultat réel de l\'année compte.</p><div class="carte stat">'+chartVar(V,Sm)+
     '<div class="legende-o">'+V.map(function(v,k){return '<span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:6px;vertical-align:middle"></i>'+esc(v.nom)+'</span>'}).join("")+'</div></div>';
   h+='<div class="carte stat"><div class="tw"><table><tr><th>Variante</th><th>Rendement</th><th>Sans les 3 meilleurs</th><th>Dont positions ouvertes</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
-    V.map(function(v,k){return '<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:7px"></i><b>'+esc(v.nom)+'</b><br><small>'+esc(v.desc)+'</small></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'}).join("")+'</table></div></div></section>';
+    V.map(function(v,k){return '<tr'+(v.officielle?' class="off"':'')+'><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:7px"></i><b>'+esc(v.nom)+'</b><br><small>'+esc(v.desc)+'</small></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'}).join("")+'</table></div></div></section>';
   return h;
 }
 function chartSim(c){
@@ -1809,21 +1813,24 @@ function chartSim(c){
   var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+(ESS()?Math.max(100*864e5,(new Date(Sm.derniere+"T00:00:00Z").getTime()-t0)*1.08):365*864e5);
   var pts=[{t:t0,y:0,d:Sm.debut}].concat(Sm.equity.map(function(e){return {t:new Date(e[0]+"T00:00:00Z").getTime(),y:(e[1]/cap-1)*100,d:e[0]}}));
   var me=[];if(c)c.rows.forEach(function(r){if(r.cum!=null){var a=r.key.split("-");me.push({t:Date.UTC(+a[0],+a[1],0),y:r.cum,l:MOIS[+a[1]-1]})}});
-  var ys=pts.map(function(p){return p.y}).concat(me.map(function(p){return p.y})),lo=Math.min(0,Math.min.apply(null,ys)),hi=Math.max(0,Math.max.apply(null,ys)),pad=(hi-lo)*.12||1;if(lo<0)lo-=pad;hi+=pad;
+  var IX=!ESS()?(D.indices||{})[S.idx]:null,ix=[];
+  if(IX&&IX.base){var ik=Object.keys(IX.mois).sort(),dl=new Date(Sm.derniere+"T00:00:00Z").getTime();ik.forEach(function(k){var a=k.split("-"),te=Math.min(Date.UTC(+a[0],+a[1],0),dl);if(te>=t0)ix.push({t:te,y:(IX.mois[k]/IX.base-1)*100,l:MOIS[+a[1]-1]})});if(ix.length)ix.unshift({t:t0,y:0,l:""})}
+  var ys=pts.map(function(p){return p.y}).concat(me.map(function(p){return p.y}),ix.map(function(p){return p.y})),lo=Math.min(0,Math.min.apply(null,ys)),hi=Math.max(0,Math.max.apply(null,ys)),pad=(hi-lo)*.12||1;if(lo<0)lo-=pad;hi+=pad;
   var X=function(t){return L+(t-t0)/(t1-t0)*(W-L-R)},Y=function(v){return T+(hi-v)/(hi-lo)*(H-T-B)};
   var tr=function(a,cls){return a.length?'<path class="'+cls+'" d="'+a.map(function(p,i){return (i?"L":"M")+X(p.t).toFixed(1)+","+Y(p.y).toFixed(1)}).join("")+'"/>':""};
   var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Rendement cumulé du simulateur et du portefeuille">';
   ticks(lo,hi,4).forEach(function(v){s+='<line class="'+(v===0?"base":"grid")+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+nf(v,0)+' %</text>'});
   var ini=["J","F","M","A","M","J","J","A","S","O","N","D"],d0=new Date(t0);
   for(var i=0;i<12;i++){var tm=Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth()+i,1),mm=new Date(tm).getUTCMonth();if(tm>=t0&&tm<t1)s+='<text x="'+X(tm+15*864e5).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+ini[mm]+'</text>'}
-  s+=tr(pts,"ligne-i")+tr(me,"ligne-g");
+  s+=tr(ix,"ligne-c")+tr(pts,"ligne-i")+tr(me,"ligne-g");
+  ix.forEach(function(p){if(p.l)s+='<circle class="pt-c" r="3.5" cx="'+X(p.t).toFixed(1)+'" cy="'+Y(p.y).toFixed(1)+'" data-tip="'+esc(IX.nom+" · fin "+p.l.toLowerCase()+" · "+pc(p.y,2))+'"/>'});
   var parM={};pts.forEach(function(p){parM[p.d.slice(0,7)]=p});
   Object.keys(parM).forEach(function(k){var p=parM[k];if(k===Sm.debut.slice(0,7)&&p.d===Sm.debut)return;s+='<circle class="pt-i" r="4" cx="'+X(p.t).toFixed(1)+'" cy="'+Y(p.y).toFixed(1)+'" data-tip="'+esc("Simulateur · "+fd(p.d)+" · "+pc(p.y,2))+'"/>'});
   me.forEach(function(p){s+='<circle class="pt" r="4.5" cx="'+X(p.t).toFixed(1)+'" cy="'+Y(p.y).toFixed(1)+'" data-tip="'+esc("Toi · fin "+p.l.toLowerCase()+" · "+pc(p.y,2))+'"/>'});
   s+='</svg>';
   AFTER.push(function(){var g=$("#"+id);if(!g)return;function mv(e){var el=e.target.closest("[data-tip]");if(el)showTip(e,el.getAttribute("data-tip"));else hideTip()}
     g.addEventListener("pointermove",mv);g.addEventListener("pointerdown",mv);g.addEventListener("pointerleave",hideTip)});
-  return '<div class="graph" id="'+id+'">'+s+'</div><div class="legende-o"><span><i class="l-i"></i>Simulateur (chaque jour)</span>'+(me.length?'<span><i class="l-r"></i>Toi, fin de mois (hors versements)</span>':"")+'</div>';
+  return '<div class="graph" id="'+id+'">'+s+'</div><div class="legende-o"><span><i class="l-i"></i>Simulateur (chaque jour)</span>'+(me.length?'<span><i class="l-r"></i>Toi, fin de mois (hors versements)</span>':"")+(ix.length?'<span><i class="l-c"></i>'+esc(IX.nom)+', fin de mois</span>':"")+'</div>'+(ix.length?'<p class="aide" style="margin:8px 0 0">Indice en monnaie locale, sans dividendes, clôtures jusqu\'au '+esc(IX.date)+'.</p>':"");
 }
 function vueSimulateur(){
   if(!S.sv)S.sv=(D.sim&&D.sim.demarre)||!D.essai?"officiel":"essai";
@@ -1831,13 +1838,16 @@ function vueSimulateur(){
   var h='<div class="tete"><div><h1>Simulateur</h1><div class="sous">Un portefeuille fictif applique la méthode à la lettre. Compare-le au tien.</div></div></div>'+
     (D.essai?'<div class="outils"><div class="seg" role="group" aria-label="Affichage">'+[["officiel","Simulateur 2027"],["essai","Essai sur le passé"]].map(function(x){return '<button type="button" data-act="sv" data-v="'+x[0]+'" aria-pressed="'+(S.sv===x[0])+'">'+x[1]+'</button>'}).join("")+'</div></div>':"");
   if(E&&Sm)h+='<p class="aide" style="margin:10px 0 0"><b>Essai sur le passé.</b> Les signaux réels depuis le '+fd(Sm.debut)+' sont rejoués avec les règles ci-dessous, pour voir à quoi ressemble le simulateur avant le 4 janvier. Ce n\'est pas une preuve que la méthode marchera : la liste d\'actions est celle d\'aujourd\'hui et la période est courte. Aucune comparaison avec toi, tu n\'avais pas encore de point de départ.</p>'+(K?'<p class="aide" style="margin:6px 0 0">Montants calculés sur '+eur(K,0)+(simCapital()?" (ton point de départ).":'. <button type="button" class="lien" data-act="essai-cap">Changer</button>')+'</p>':'<p class="aide" style="margin:6px 0 0"><button type="button" class="lien" data-act="essai-cap">Voir les montants en euros</button> pour un capital de ton choix.</p>');
-  var regles='<details class="regles"><summary>Règles du simulateur</summary><ul>'+
+  var P=Sm?Sm.params:null,T6=P&&P.tendance;
+  var regles='<details class="regles"><summary>Règles officielles 2027</summary><ul>'+
     '<li>Il part du même capital que toi au 1er janvier (en pourcentage : le résultat est appliqué à ton point de départ saisi dans Performance).</li>'+
-    '<li>Il achète à l\'ouverture de la séance qui suit chaque alerte doji, avec le stop et l\'objectif de l\'alerte.</li>'+
-    '<li>La taille de chaque position dépend du rapport gain/risque au prix d\'achat (écart jusqu\'à l\'objectif ÷ écart jusqu\'au stop) : '+paliersTxt(Sm,K)+'. Même un signal défavorable est acheté, en petit, pour voir s\'il vaut quelque chose.</li>'+
-    '<li>Garde-fou : si le stop est touché, la perte ne dépasse pas '+nf(Sm?Sm.params.perte_max*100:1.5,1)+' % du capital (la taille est réduite si le stop est très éloigné). Pas de nombre maximum de positions : seul l\'argent disponible limite les achats. Si plusieurs signaux arrivent le même jour, il prend d\'abord le meilleur rapport gain/risque.</li>'+
-    '<li>Il vend au stop ou à l\'objectif. Si les deux sont touchés le même jour, il suppose le stop touché en premier. Un gap au-delà du stop se solde au prix d\'ouverture. Sortie à la clôture après '+(Sm?Sm.params.duree:30)+' séances.</li>'+
-    '<li>Frais de '+nf(Sm?Sm.params.frais*100:0.1,1)+' % à l\'achat et à la vente. Les cours de Yahoo sont quotidiens : un résultat réel peut différer.</li></ul></details>';
+    (T6?'<li><b>Filtre de tendance :</b> il n\'achète que si l\'action est en tendance haussière depuis 6 mois, au moment du doji : MM50 plus haute qu\'il y a '+T6.seances+' séances, et cours au-dessus de la MM50 pendant au moins '+nf(T6.part*100,0)+' % de ces séances.</li>':'')+
+    '<li><b>Achat :</b> à l\'ouverture de la séance qui suit chaque alerte doji, avec le stop de l\'alerte. Pas d\'achat si le stop est à moins de '+nf(P?P.stop_min*100:2,0)+' % du prix d\'achat.</li>'+
+    '<li><b>Taille :</b> '+(P&&P.taille_fixe?nf(P.taille_fixe*100,0)+' % du capital par position'+(K?' (≈ '+eur(P.taille_fixe*K,0)+'), quel que soit le rapport gain/risque':''):'selon le rapport gain/risque : '+paliersTxt(Sm,K))+'. Si le stop est touché, la perte ne dépasse pas '+nf(P?P.perte_max*100:1.5,1)+' % du capital (la taille est réduite si le stop est très éloigné). Pas de nombre maximum de positions : seul l\'argent disponible limite les achats. Si plusieurs signaux arrivent le même jour, il prend d\'abord le meilleur rapport gain/risque.</li>'+
+    (P&&P.sortie_signal?'<li><b>Vente :</b> l\'objectif (MM50) ne déclenche pas la vente. Il garde tant que les bougies tiennent et vend à l\'ouverture qui suit un <b>doji rouge puis une bougie rouge</b> (Heikin Ashi). Le stop reste actif : s\'il est touché, il vend (un gap au-delà du stop se solde au prix d\'ouverture). Sortie à la clôture après '+P.duree+' séances au maximum.</li>':
+      '<li>Il vend au stop ou à l\'objectif. Si les deux sont touchés le même jour, il suppose le stop touché en premier. Un gap au-delà du stop se solde au prix d\'ouverture. Sortie à la clôture après '+(P?P.duree:30)+' séances.</li>')+
+    '<li>Frais de '+nf(P?P.frais*100:0.1,1)+' % à l\'achat et à la vente. Les cours de Yahoo sont quotidiens : un résultat réel peut différer.</li>'+
+    '<li><b>Règles figées pour 2027.</b> Revue le 30 juin 2027, si au moins '+(P?P.revue_trades:40)+' trades sont clos : on compare les trades clos, l\'objectif +1 % par mois, l\'indice et tes propres décisions. Les autres règles testées restent en comparaison plus bas, à titre de témoins.</li></ul></details>';
   if(!Sm)return h+'<div class="vide"><b>Simulateur indisponible</b>Le calcul n\'a pas abouti dans cette mise à jour. Relance « Tableau de bord » dans GitHub ; si le message revient, regarde la ligne « simulateur » du journal.</div>'+regles+note();
   if(!Sm.demarre)return h+'<div class="vide"><b>Le simulateur démarre à la première séance de 2027</b>Les signaux de la dernière séance de 2026 seront achetés à l\'ouverture de la séance suivante. Ensuite, la courbe, les trades et le débrief mensuel apparaîtront ici.</div>'+regles+note();
   var c=E?null:calcObj(),last=Sm.equity.length?Sm.equity[Sm.equity.length-1]:null,cum=last?(last[1]/Sm.params.capital-1)*100:0;
@@ -1853,7 +1863,8 @@ function vueSimulateur(){
     tuile("Écart",mine==null?"—":(mine-sCmp>=0?"+":"−")+nf(Math.abs(mine-sCmp),2)+" pt",mine==null?"à calculer":"toi moins simulateur, même date",mine==null?"":cl(mine-sCmp))+
     tuile("Positions ouvertes",String(Sm.ouvertes.length),statsLigne(nClos,gagn,moyenne(Sm.trades.map(function(t){return t.pct}))),"")+'</div>';
   if(!K&&!E)h+='<p class="aide" style="margin:10px 0 0">Saisis ton point de départ (Performance &gt; Objectif) pour voir les montants en euros sur ton capital.</p>';
-  h+='<section><h2>Courbe comparée</h2><div class="carte">'+chartSim(c)+'</div></section>';
+  var idk=Object.keys(D.indices||{});if(idk.indexOf(S.idx)<0&&idk.length)S.idx=idk[0];
+  h+='<section><h2>Courbe comparée</h2>'+(!E&&idk.length>1?'<div class="outils"><div class="seg" role="group" aria-label="Indice de comparaison">'+idk.map(function(k){return '<button type="button" data-act="idx" data-v="'+esc(k)+'" aria-pressed="'+(S.idx===k)+'">'+esc(D.indices[k].nom)+'</button>'}).join("")+'</div></div>':"")+'<div class="carte">'+chartSim(c)+'</div></section>';
   var mois=Object.keys(Sm.mois).sort().reverse();
   h+='<section><h2>'+(E?'Mois par mois':'Débrief mensuel')+'</h2>';
   var vs=0,vt=0;if(c)Object.keys(Sm.mois).forEach(function(m){var r=c.rows.filter(function(x){return x.key===m})[0];if(r&&r.ret!=null){var e=r.ret-Sm.mois[m].ret;if(Math.abs(e)>=0.3){if(e>0)vt++;else vs++}}});
@@ -2180,6 +2191,9 @@ FRAIS_SIM = 0.001            # frais à l'achat et à la vente (0,1 %)
 DUREE_MAX_SIM = 30           # séances maximum de détention : sortie à la clôture au-delà
 TENDANCE_LONGUE_SEANCES = 126   # 6 mois de bourse
 TENDANCE_LONGUE_PART = 0.70      # part minimale des séances au-dessus de la MM50 sur ces 6 mois
+# RÈGLES OFFICIELLES 2027 (validées par l'utilisateur le 25/12/2026, figées jusqu'à la revue du 30/06/2027)
+REGLES_OFFICIELLES = {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "toujours", "duree_max": 60, "tendance_longue": True}
+REVUE_TRADES_MIN = 40        # nombre de trades clos à atteindre pour la revue du 30 juin 2027
 PARAMS_SIM = {"capital": CAPITAL_SIM, "paliers": [[None if b == float("inf") else b, p] for b, p in PALIERS_SIM], "perte_max": PERTE_MAX_SIM,
               "frais": FRAIS_SIM, "duree": DUREE_MAX_SIM}
 
@@ -2217,13 +2231,16 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     """Rejoue la méthode depuis `debut`. Règles : achat à l'ouverture de la séance qui suit le signal ; stop et objectif
     de l'alerte ; si le stop et l'objectif sont touchés le même jour, le stop est supposé touché en premier ; un gap
     au-delà du stop se solde au prix d'ouverture ; achats classés par meilleur rapport gain/risque."""
-    opts = opts or {}
+    if opts is None:
+        opts = REGLES_OFFICIELLES
     stop_min, taille_fixe, confirmation = opts.get("stop_min"), opts.get("taille_fixe"), int(opts.get("confirmation") or 0)
     sortie_sig, duree_max = opts.get("sortie_signal"), int(opts.get("duree_max") or DUREE_MAX_SIM)
     tend_longue = bool(opts.get("tendance_longue"))
     debut = pd.Timestamp(debut or DEBUT_SIM)
     dates = sorted({d for df in donnees.values() for d in df.index})
-    sortie = {"debut": debut.strftime("%Y-%m-%d"), "params": PARAMS_SIM, "equity": [], "trades": [], "ouvertes": [],
+    params = dict(PARAMS_SIM, duree=duree_max, stop_min=stop_min or 0, taille_fixe=taille_fixe or 0, sortie_signal=sortie_sig or "",
+                  tendance=({"seances": TENDANCE_LONGUE_SEANCES, "part": TENDANCE_LONGUE_PART} if tend_longue else None), revue_trades=REVUE_TRADES_MIN)
+    sortie = {"debut": debut.strftime("%Y-%m-%d"), "params": params, "equity": [], "trades": [], "ouvertes": [],
               "ignores": [], "mois": {}, "derniere": None, "demarre": False}
     if not dates:
         return sortie
@@ -2407,7 +2424,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
 
 
 VARIANTES_SIM = [
-    ("actuelle", "Règles actuelles", "Achat à l'ouverture qui suit le doji, taille selon le rapport gain/risque.", {}),
+    ("actuelle", "Anciennes règles (témoin)", "Achat à l'ouverture qui suit le doji, taille selon le rapport gain/risque, vente à l'objectif MM50 ou au stop.", {}),
     ("stop2", "Sans stop trop proche", "Comme les règles actuelles, mais on n'achète pas si le stop est à moins de 2 % du prix d'achat.", {"stop_min": 0.02}),
     ("taille", "Taille égale", "Chaque position pèse 15 % du capital, quel que soit le rapport gain/risque.", {"taille_fixe": 0.15}),
     ("confirm", "Achat sur confirmation", "On n'achète que si le cours dépasse le plus haut du doji dans les 3 séances qui suivent.", {"confirmation": 3}),
@@ -2418,9 +2435,9 @@ VARIANTES_SIM = [
     ("sortie_obj", "Idem, signal de vente seulement après la MM50",
      "Comme la précédente, mais le signal de vente ne compte qu'une fois la MM50 atteinte ; avant, seul le stop protège.",
      {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "apres_objectif", "duree_max": 60}),
-    ("sortie_6m", "Sortie sur doji rouge + tendance sur 6 mois",
-     "Comme « sortie sur doji rouge », mais on n'achète que si l'action est en tendance haussière depuis 6 mois : MM50 plus haute qu'il y a 6 mois, et cours au-dessus de la MM50 au moins 70 % des séances.",
-     {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "toujours", "duree_max": 60, "tendance_longue": True}),
+    ("sortie_6m", "Règles officielles 2027 : sortie sur doji rouge + tendance sur 6 mois",
+     "Stop ≥ 2 %, taille égale, on n'achète que si l'action est en tendance haussière depuis 6 mois (MM50 plus haute qu'il y a 6 mois, cours au-dessus de la MM50 au moins 70 % des séances), on vend sur doji rouge puis bougie rouge.",
+     REGLES_OFFICIELLES),
 ]
 
 
@@ -2450,7 +2467,9 @@ def comparer_variantes(donnees, analyses, taux, demo, debut):
         s = simuler(donnees, analyses, taux, demo, debut, opts)
         if not s["demarre"]:
             return None
-        out.append(resume_variante(s, cle, lib, desc))
+        r = resume_variante(s, cle, lib, desc)
+        r["officielle"] = opts is REGLES_OFFICIELLES
+        out.append(r)
     return out
 def _num(v, d=4):
     v = float(v)
