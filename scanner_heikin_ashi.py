@@ -801,7 +801,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .app{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh}
 .rail{display:none}
 .main{width:100%;max-width:1080px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom))}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
 .tabbar button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:11px;color:var(--ink2);cursor:pointer}
 .tabbar button[aria-current="page"]{color:var(--accent);font-weight:600}
 svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -1018,6 +1018,27 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .alerte-s{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--accent-soft);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:13.5px}
 .alerte-s span{flex:1 1 260px;min-width:0}
 .lien{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline}
+
+/* simulateur */
+.ms{margin-bottom:12px}
+.ms-t{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.ms-t b{font-size:16px}
+.ms-c{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ms-col{background:var(--chip);border-radius:12px;padding:10px 12px;min-width:0}
+.ms-col .ms-l{display:block;font-size:13px;color:var(--ink2)}
+.ms-col b{display:block;font-size:22px;letter-spacing:-.02em;margin:2px 0}
+.ms-col small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.35}
+.verdict-s{margin:12px 0 4px;line-height:1.45}
+.ms-l2{margin-top:8px;font-size:13px;color:var(--ink2);line-height:1.9}
+.ms-l2>span:first-child{margin-right:6px}
+.chip-s{display:inline-block;background:var(--chip);color:var(--ink);border-radius:999px;padding:1px 10px;margin:0 4px 0 0;font-size:13px}
+.ms-tw{margin-top:12px}
+.ms-tw td small,.tw td small{color:var(--ink2)}
+.regles{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.regles summary{cursor:pointer;font-weight:600}
+.regles ul{margin:10px 0 0;padding-left:18px;color:var(--ink2);line-height:1.5}
+.regles li{margin-bottom:6px}
+@media (max-width:420px){.ms-col b{font-size:19px}.ms-c{gap:8px}}
 """
 
 JS = r"""(function(){
@@ -1074,10 +1095,11 @@ var IC={
 apercu:'<svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
 signaux:'<svg class="ic" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>',
 portefeuille:'<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7M3 13h18"/></svg>',
-performance:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg>'};
+performance:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg>',
+simulateur:'<svg class="ic" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M7 16l4-6 3 3 5-7"/><path d="M7 12l4 1 3 3 5-3" stroke-dasharray="2.5 2.5"/></svg>'};
 var ICS={ok:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',ko:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',mid:'<svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg>'};
 var MARQUE='<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#101828"/><path d="M16 6v20" stroke="#f2a600" stroke-width="2.2" stroke-linecap="round"/><path d="M10 16h12" stroke="#f2a600" stroke-width="3.4" stroke-linecap="round"/></svg>';
-var TABS=[["apercu","Aperçu"],["signaux","Signaux"],["portefeuille","Portefeuille"],["performance","Performance"]];
+var TABS=[["apercu","Aperçu"],["signaux","Signaux"],["portefeuille","Portefeuille"],["performance","Performance"],["simulateur","Simulateur"]];
 
 /* portefeuille : stocké uniquement dans ce navigateur */
 var P=charger();
@@ -1630,7 +1652,144 @@ function vuePerformance(){
       return '<tr><td>'+fd(x.dateVente)+'</td><td>'+esc(x.nom||NOM(x.code))+' <span class="tick">'+esc(x.tick||TICK(x.code))+'</span></td><td>'+nf(x.qty,x.qty%1?2:0)+'</td><td>'+eur(x.pru)+'</td><td>'+eur(x.vente)+'</td><td class="'+cl(x.pnl)+'"><b>'+eurS(x.pnl)+'</b></td><td class="'+cl(x.pnl)+'">'+pc(x.pnlPct)+'</td><td>'+j+' j</td><td><button type="button" class="btn petit danger" data-act="suppr-trade" data-id="'+x.id+'" aria-label="Supprimer ce trade">Supprimer</button></td></tr>'}).join("")+'</table></div></section>';
   return h+note();
 }
-var VUES={apercu:vueApercu,signaux:vueSignaux,portefeuille:vuePortefeuille,performance:vuePerformance};
+
+/* simulateur : portefeuille fictif qui applique la méthode, comparé au tien */
+var RAISON_MOTIF={stop:"stop touché",objectif:"objectif atteint","durée":"durée maximale"};
+function simCapital(){var o=P.obj27;return o&&o.depart?totRel(o.depart):null}
+function libMois(k){var a=k.split("-");return MOIS[+a[1]-1]+" "+a[0]}
+function dEur(c,x,f){return c.endsWith(".PA")?x:x/f}
+function pxSim(c,x,f){return nf(x)+" "+dev(c)+(dev(c)==="$"&&f?' <small>≈ '+eur(x/f)+'</small>':"")}
+function moyenne(a){return a.length?sum(a)/a.length:null}
+function statsLigne(n,w,m){return n?n+" trade"+(n>1?"s":"")+" clos, "+w+" gagnant"+(w>1?"s":"")+(m!=null?", moyenne "+pc(m,1):""):"aucun trade clos"}
+function simMois(m){
+  var Sm=D.sim,ts=Sm.trades.filter(function(t){return t.ds.slice(0,7)===m});
+  return {ts:ts,n:ts.length,w:ts.filter(function(t){return t.pct>0}).length,moy:moyenne(ts.map(function(t){return t.pct})),eur:sum(ts.map(function(t){return t.eur}))};
+}
+function moiTrades(m){
+  var ts=P.trades.filter(function(x){return (x.dateVente||"").slice(0,7)===m});
+  var pp=ts.filter(function(x){return x.pnlPct!=null});
+  return {ts:ts,n:ts.length,w:ts.filter(function(x){return x.pnl>0}).length,moy:moyenne(pp.map(function(x){return x.pnlPct})),eur:sum(ts.map(function(x){return x.pnl}))};
+}
+function simPrisMois(m){
+  var Sm=D.sim,a=m+"-01",b=m+"-31";
+  return Sm.trades.filter(function(t){return t.de>=a&&t.de<=b}).map(function(t){return {c:t.c,t:t}}).concat(
+    Sm.ouvertes.filter(function(o){return o.de>=a&&o.de<=b}).map(function(o){return {c:o.c,o:o}}));
+}
+function simAvait(code,m){var Sm=D.sim,b=m+"-31",a=m+"-01";return Sm.trades.some(function(t){return t.c===code&&t.de<=b&&t.ds>=a})||Sm.ouvertes.some(function(o){return o.c===code&&o.de<=b})}
+function jaiAvait(code,m){var b=m+"-31",a=m+"-01";return P.trades.some(function(x){return x.code===code&&(x.dateAchat||"")<=b&&(x.dateVente||"9")>=a})||P.positions.some(function(p){return p.code===code&&(p.date||"")<=b})}
+function mesAchatsMois(m){
+  var a=m+"-01",b=m+"-31",o=[];
+  P.trades.forEach(function(x){if(x.dateAchat>=a&&x.dateAchat<=b)o.push({c:x.code,t:x})});
+  P.positions.forEach(function(p){if(p.date>=a&&p.date<=b)o.push({c:p.code,p:p})});
+  return o;
+}
+function ligneToi(e){
+  if(!e)return "—";
+  if(e.t)return fd(e.t.dateAchat)+" : "+eur(e.t.pru)+" → "+eur(e.t.vente)+'<br><b class="'+cl(e.t.pnl)+'">'+(e.t.pnlPct!=null?pc(e.t.pnlPct,1):eurS(e.t.pnl))+'</b> <small>vendu le '+fd(e.t.dateVente)+'</small>';
+  var v=valeur(e.p);
+  return fd(e.p.date)+" : "+eur(e.p.pru)+' <small>en cours</small>'+(v?'<br><b class="'+cl(v.latentPct)+'">'+pc(v.latentPct,1)+'</b>':"");
+}
+function ligneSim(e){
+  if(!e)return "—";
+  if(e.t){var t=e.t;return fd(t.de)+" : "+pxSim(e.c,t.pe,t.fe)+" → "+pxSim(e.c,t.ps,t.fs)+'<br><b class="'+cl(t.pct)+'">'+pc(t.pct,1)+'</b> <small>'+RAISON_MOTIF[t.motif]+", le "+fd(t.ds)+'</small>'}
+  var o=e.o;return fd(o.de)+" : "+pxSim(e.c,o.pe,o.fe)+' <small>en cours</small><br><b class="'+cl(o.pct)+'">'+pc(o.pct,1)+'</b>';
+}
+function pctDe(e,sim){if(!e)return null;if(sim)return e.t?e.t.pct:e.o.pct;if(e.t)return e.t.pnlPct;var v=valeur(e.p);return v?v.latentPct:null}
+function puces(l,sim){var h=l.slice(0,8).map(function(e){var p=pctDe(e,sim);return '<span class="chip-s">'+esc(NOM(e.c))+' '+(p!=null?'<b class="'+cl(p)+'">'+pc(p,1)+'</b>':"")+'</span>'}).join("");return h+(l.length>8?' <span class="chip-s">+ '+(l.length-8)+' autres</span>':"")}
+function carteMois(m,c){
+  var Sm=D.sim,sm=simMois(m),mo=Sm.mois[m],K=simCapital(),moi=moiTrades(m);
+  var row=c?c.rows.filter(function(r){return r.key===m})[0]:null,mine=row&&row.ret!=null?row.ret:null;
+  var cours=m===Sm.derniere.slice(0,7);
+  var ecart=mine!=null?mine-mo.ret:null,gagnant=ecart==null?null:(Math.abs(ecart)<0.3?"egal":(ecart>0?"toi":"sim"));
+  var h='<div class="carte ms"><div class="ms-t"><b>'+libMois(m)+'</b>'+(cours?'<span class="badge-o encours">En cours</span>':"")+'</div>';
+  h+='<div class="ms-c"><div class="ms-col"><span class="ms-l">Simulateur</span><b class="'+cl(mo.ret)+'">'+pc(mo.ret,2)+'</b><small>'+(K?eurS(mo.ret/100*K,0)+" sur ton capital · ":"")+statsLigne(sm.n,sm.w,sm.moy)+'</small></div>'+
+    '<div class="ms-col"><span class="ms-l">Toi</span><b class="'+(mine==null?"":cl(mine))+'">'+(mine==null?"—":pc(mine,2))+'</b><small>'+(mine==null?"relevé du mois non saisi · ":(row.gainReel!=null?eurS(row.gainReel,0)+" · ":""))+statsLigne(moi.n,moi.w,moi.moy)+'</small></div></div>';
+  var v;
+  if(gagnant==null)v='Saisis ton relevé de '+MOIS[+m.slice(5)-1].toLowerCase()+' (onglet Performance) pour désigner la meilleure approche du mois.';
+  else if(gagnant==="egal")v='<b>Égalité.</b> Écart de '+nf(Math.abs(ecart),2)+' point : rien à en tirer ce mois-ci.';
+  else v='<b>'+(gagnant==="sim"?"Le simulateur fait mieux":"Tu fais mieux")+'</b> de '+nf(Math.abs(ecart),2)+' point'+(Math.abs(ecart)>=2?"s":"")+' ce mois-ci.';
+  var pris=simPrisMois(m),mes=mesAchatsMois(m);
+  var seulSim=pris.filter(function(e){return !jaiAvait(e.c,m)}),seulMoi=mes.filter(function(e){return !simAvait(e.c,m)});
+  var comm=[];pris.forEach(function(e){if(!jaiAvait(e.c,m))return;var k=-1;comm.forEach(function(x,i){if(x.c===e.c)k=i});if(k<0)return void comm.push(e);
+    var mon=mesAchatsMois(m).filter(function(a){return a.c===e.c})[0];if(!mon)return;var dm=new Date(mon.t?mon.t.dateAchat:mon.p.date),f=function(z){return Math.abs(new Date(z.t?z.t.de:z.o.de)-dm)};if(f(e)<f(comm[k]))comm[k]=e});
+  var nom=function(e){return esc(NOM(e.c))};
+  var hints=[];
+  if(seulMoi.length)hints.push("tu as acheté "+seulMoi.length+" action"+(seulMoi.length>1?"s":"")+" sans signal du simulateur");
+  if(seulSim.length)hints.push("tu as laissé passer "+seulSim.length+" signal"+(seulSim.length>1?"aux":"")+" pris par le simulateur");
+  if(gagnant&&gagnant!=="egal"&&hints.length)v+=' À regarder : '+hints.join(" ; ")+'.';
+  if(mine!=null&&moi.n<1&&P.positions.length)v+=' Ton rendement inclut aussi tes positions plus anciennes et ton argent non investi.';
+  h+='<p class="verdict-s">'+v+'</p>';
+  if(seulSim.length)h+='<div class="ms-l2"><span>Pris par le simulateur, pas par toi</span> '+puces(seulSim,true)+'</div>';
+  if(seulMoi.length)h+='<div class="ms-l2"><span>Pris par toi, pas par le simulateur</span> '+puces(seulMoi,false)+'</div>';
+  if(comm.length){
+    h+='<div class="tw ms-tw"><table><tr><th>Action</th><th>Toi</th><th>Simulateur</th><th>Écart</th></tr>'+comm.slice(0,15).map(function(e){
+      var mon=null;P.trades.forEach(function(x){if(x.code===e.c&&(x.dateAchat||"")<=m+"-31"&&(x.dateVente||"9")>=m+"-01"&&(!mon||Math.abs(new Date(x.dateAchat)-new Date(e.t?e.t.de:e.o.de))<Math.abs(new Date(mon.t.dateAchat)-new Date(e.t?e.t.de:e.o.de))))mon={t:x}});
+      if(!mon)P.positions.forEach(function(p){if(p.code===e.c&&(p.date||"")<=m+"-31")mon={p:p}});
+      var a=pctDe(mon,false),b=pctDe(e,true),d=a!=null&&b!=null?a-b:null;
+      return '<tr><td>'+nom(e)+' <span class="tick">'+esc(TICK(e.c))+'</span></td><td>'+ligneToi(mon)+'</td><td>'+ligneSim(e)+'</td><td class="'+(d==null?"":cl(d))+'">'+(d==null?"—":'<b>'+(d>=0?"+":"−")+nf(Math.abs(d),1)+' pt</b>')+'</td></tr>'}).join("")+'</table></div>';
+  }
+  return h+'</div>';
+}
+function chartSim(c){
+  var Sm=D.sim,cap=Sm.params.capital,id="g"+(++gid),W=chartW(),H=220,L=50,R=14,T=14,B=30;
+  var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+365*864e5;
+  var pts=[{t:t0,y:0,d:Sm.debut}].concat(Sm.equity.map(function(e){return {t:new Date(e[0]+"T00:00:00Z").getTime(),y:(e[1]/cap-1)*100,d:e[0]}}));
+  var me=[];if(c)c.rows.forEach(function(r){if(r.cum!=null){var a=r.key.split("-");me.push({t:Date.UTC(+a[0],+a[1],0),y:r.cum,l:MOIS[+a[1]-1]})}});
+  var ys=pts.map(function(p){return p.y}).concat(me.map(function(p){return p.y})),lo=Math.min(0,Math.min.apply(null,ys)),hi=Math.max(0,Math.max.apply(null,ys)),pad=(hi-lo)*.12||1;if(lo<0)lo-=pad;hi+=pad;
+  var X=function(t){return L+(t-t0)/(t1-t0)*(W-L-R)},Y=function(v){return T+(hi-v)/(hi-lo)*(H-T-B)};
+  var tr=function(a,cls){return a.length?'<path class="'+cls+'" d="'+a.map(function(p,i){return (i?"L":"M")+X(p.t).toFixed(1)+","+Y(p.y).toFixed(1)}).join("")+'"/>':""};
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Rendement cumulé du simulateur et du portefeuille">';
+  ticks(lo,hi,4).forEach(function(v){s+='<line class="'+(v===0?"base":"grid")+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+nf(v,0)+' %</text>'});
+  var ini=["J","F","M","A","M","J","J","A","S","O","N","D"],d0=new Date(t0);
+  for(var i=0;i<12;i++){var tm=Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth()+i,1),mm=new Date(tm).getUTCMonth();if(tm>=t0)s+='<text x="'+X(tm+15*864e5).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+ini[mm]+'</text>'}
+  s+=tr(pts,"ligne-i")+tr(me,"ligne-g");
+  var parM={};pts.forEach(function(p){parM[p.d.slice(0,7)]=p});
+  Object.keys(parM).forEach(function(k){var p=parM[k];if(k===Sm.debut.slice(0,7)&&p.d===Sm.debut)return;s+='<circle class="pt-i" r="4" cx="'+X(p.t).toFixed(1)+'" cy="'+Y(p.y).toFixed(1)+'" data-tip="'+esc("Simulateur · "+fd(p.d)+" · "+pc(p.y,2))+'"/>'});
+  me.forEach(function(p){s+='<circle class="pt" r="4.5" cx="'+X(p.t).toFixed(1)+'" cy="'+Y(p.y).toFixed(1)+'" data-tip="'+esc("Toi · fin "+p.l.toLowerCase()+" · "+pc(p.y,2))+'"/>'});
+  s+='</svg>';
+  AFTER.push(function(){var g=$("#"+id);if(!g)return;function mv(e){var el=e.target.closest("[data-tip]");if(el)showTip(e,el.getAttribute("data-tip"));else hideTip()}
+    g.addEventListener("pointermove",mv);g.addEventListener("pointerdown",mv);g.addEventListener("pointerleave",hideTip)});
+  return '<div class="graph" id="'+id+'">'+s+'</div><div class="legende-o"><span><i class="l-i"></i>Simulateur (chaque jour)</span>'+(me.length?'<span><i class="l-r"></i>Toi, fin de mois (hors versements)</span>':"")+'</div>';
+}
+function vueSimulateur(){
+  var Sm=D.sim,K=simCapital();
+  var h='<div class="tete"><div><h1>Simulateur</h1><div class="sous">Un portefeuille fictif applique la méthode à la lettre. Compare-le au tien.</div></div></div>';
+  var regles='<details class="regles"><summary>Règles du simulateur</summary><ul>'+
+    '<li>Il part du même capital que toi au 1er janvier (en pourcentage : le résultat est appliqué à ton point de départ saisi dans Performance).</li>'+
+    '<li>Il achète à l\'ouverture de la séance qui suit chaque alerte doji, avec le stop et l\'objectif de l\'alerte.</li>'+
+    '<li>Il risque '+nf(Sm?Sm.params.risque*100:1,0)+' % du capital par trade (écart entre le prix d\'achat et le stop), au plus '+(Sm?Sm.params.max:10)+' positions à la fois, chacune limitée à 1/'+(Sm?Sm.params.max:10)+' du capital. Si plusieurs signaux arrivent le même jour, il prend d\'abord le meilleur rapport gain/risque.</li>'+
+    '<li>Il vend au stop ou à l\'objectif. Si les deux sont touchés le même jour, il suppose le stop touché en premier. Un gap au-delà du stop se solde au prix d\'ouverture. Sortie à la clôture après '+(Sm?Sm.params.duree:30)+' séances.</li>'+
+    '<li>Frais de '+nf(Sm?Sm.params.frais*100:0.1,1)+' % à l\'achat et à la vente. Les cours de Yahoo sont quotidiens : un résultat réel peut différer.</li></ul></details>';
+  if(!Sm)return h+'<div class="vide"><b>Simulateur indisponible</b>Le calcul n\'a pas abouti dans cette mise à jour. Relance « Tableau de bord » dans GitHub ; si le message revient, regarde la ligne « simulateur » du journal.</div>'+regles+note();
+  if(!Sm.demarre)return h+'<div class="vide"><b>Le simulateur démarre à la première séance de 2027</b>Les signaux de la dernière séance de 2026 seront achetés à l\'ouverture de la séance suivante. Ensuite, la courbe, les trades et le débrief mensuel apparaîtront ici.</div>'+regles+note();
+  var c=calcObj(),last=Sm.equity.length?Sm.equity[Sm.equity.length-1]:null,cum=last?(last[1]/Sm.params.capital-1)*100:0;
+  var nClos=Sm.trades.length,gagn=Sm.trades.filter(function(t){return t.pct>0}).length;
+  var lm=c?c.rows.filter(function(r){return r.cum!=null&&Sm.mois[r.key]}).pop():null;
+  var mine=lm?lm.cum:null,sCmp=lm?(Sm.mois[lm.key].fin/Sm.params.capital-1)*100:null;
+  h+='<div class="kpis">'+tuile("Simulateur depuis le début",pc(cum,2),(K?eurS(cum/100*K,0)+" sur ton capital":"à fin "+fd(last?last[0]:""))+"",cl(cum))+
+    tuile("Toi",mine==null?"—":pc(mine,2),mine==null?"saisis tes relevés dans Performance":"à fin "+MOIS[+lm.key.slice(5)-1].toLowerCase()+", hors versements",mine==null?"":cl(mine))+
+    tuile("Écart",mine==null?"—":(mine-sCmp>=0?"+":"−")+nf(Math.abs(mine-sCmp),2)+" pt",mine==null?"à calculer":"toi moins simulateur, même date",mine==null?"":cl(mine-sCmp))+
+    tuile("Positions ouvertes",Sm.ouvertes.length+" / "+Sm.params.max,statsLigne(nClos,gagn,moyenne(Sm.trades.map(function(t){return t.pct}))),"")+'</div>';
+  if(!K)h+='<p class="aide" style="margin:10px 0 0">Saisis ton point de départ (Performance &gt; Objectif) pour voir les montants en euros sur ton capital.</p>';
+  h+='<section><h2>Courbe comparée</h2><div class="carte">'+chartSim(c)+'</div></section>';
+  var mois=Object.keys(Sm.mois).sort().reverse();
+  h+='<section><h2>Débrief mensuel</h2>';
+  var vs=0,vt=0;if(c)Object.keys(Sm.mois).forEach(function(m){var r=c.rows.filter(function(x){return x.key===m})[0];if(r&&r.ret!=null){var e=r.ret-Sm.mois[m].ret;if(Math.abs(e)>=0.3){if(e>0)vt++;else vs++}}});
+  if(vs+vt)h+='<p class="aide" style="margin:0 0 10px">Mois gagnés depuis le début : simulateur '+vs+', toi '+vt+'.</p>';
+  h+=(nClos<20?'<p class="aide" style="margin:0 0 10px">Avec '+nClos+' trade'+(nClos>1?"s":"")+' clos, le hasard pèse encore beaucoup : un mois ne prouve rien. Attends au moins 3 à 6 mois, et une vingtaine de trades, avant de changer ta façon de faire.</p>':"");
+  h+=mois.map(function(m){return carteMois(m,c)}).join("")+'</section>';
+  var o=Sm.ouvertes;
+  h+='<section><h2>Positions ouvertes du simulateur <span class="n">'+o.length+'</span></h2>';
+  h+=o.length?'<div class="tw"><table><tr><th>Action</th><th>Achat</th><th>Stop</th><th>Objectif</th><th>Cours</th><th>Résultat</th><th>Durée</th></tr>'+o.map(function(x){return '<tr><td>'+esc(NOM(x.c))+' <span class="tick">'+esc(TICK(x.c))+'</span></td><td>'+fd(x.de)+"<br>"+pxSim(x.c,x.pe,x.fe)+'</td><td>'+nf(x.stop)+" "+dev(x.c)+'</td><td>'+nf(x.obj)+" "+dev(x.c)+'</td><td>'+nf(x.now)+" "+dev(x.c)+'</td><td class="'+cl(x.pct)+'"><b>'+pc(x.pct,1)+'</b></td><td>'+x.j+' séance'+(x.j>1?"s":"")+'</td></tr>'}).join("")+'</table></div>':'<div class="vide">Aucune position ouverte.</div>';
+  h+='</section>';
+  var t=Sm.trades.slice().reverse().slice(0,40);
+  h+='<section><h2>Trades clos du simulateur <span class="n">'+Sm.trades.length+'</span></h2>';
+  h+=t.length?'<div class="tw"><table><tr><th>Sortie</th><th>Action</th><th>Achat</th><th>Vente</th><th>Motif</th><th>Résultat</th><th>Durée</th></tr>'+t.map(function(x){return '<tr><td>'+fd(x.ds)+'</td><td>'+esc(NOM(x.c))+' <span class="tick">'+esc(TICK(x.c))+'</span></td><td>'+fd(x.de)+"<br>"+pxSim(x.c,x.pe,x.fe)+'</td><td>'+pxSim(x.c,x.ps,x.fs)+'</td><td>'+RAISON_MOTIF[x.motif]+'</td><td class="'+cl(x.pct)+'"><b>'+pc(x.pct,1)+'</b>'+(K?'<br><small>'+eurS(x.eur/Sm.params.capital*K,0)+'</small>':"")+'</td><td>'+x.j+' j</td></tr>'}).join("")+'</table></div>'+(Sm.trades.length>40?'<p class="aide" style="margin-top:8px">Les 40 derniers trades sont affichés.</p>':""):'<div class="vide">Aucun trade clos pour l\'instant.</div>';
+  var ig=Sm.ignores.length;
+  h+='</section>'+(ig?'<p class="aide">'+ig+' signal'+(ig>1?"aux":"")+' non pris par le simulateur (portefeuille plein, ouverture sous le stop…). Dernier : '+esc(NOM(Sm.ignores[ig-1].c))+', '+esc(Sm.ignores[ig-1].raison)+'.</p>':"");
+  return h+regles+note();
+}
+var VUES={apercu:vueApercu,signaux:vueSignaux,portefeuille:vuePortefeuille,performance:vuePerformance,simulateur:vueSimulateur};
 
 /* navigation */
 function chrome(){
@@ -1811,7 +1970,7 @@ function verifierMaj(){
   }).catch(function(){});
 }
 window.verifierMaj=verifierMaj;verifierMaj();
-var lw=innerWidth,rt=null;window.addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(function(){if(Math.abs(innerWidth-lw)>40&&(S.tab==="performance"||S.tab==="apercu")&&!($("#dlg")||{}).open){lw=innerWidth;render()}},200)});
+var lw=innerWidth,rt=null;window.addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(function(){if(Math.abs(innerWidth-lw)>40&&(S.tab==="performance"||S.tab==="apercu"||S.tab==="simulateur")&&!($("#dlg")||{}).open){lw=innerWidth;render()}},200)});
 route();
 })();
 """
@@ -1921,6 +2080,192 @@ def telecharger(codes):
     return donnees
 
 
+# ---------------------------------------------------------------------------------------------
+# Simulateur : un portefeuille fictif qui applique mécaniquement la méthode, séance après séance.
+# Il est recalculé en entier à chaque mise à jour de la page à partir des cours (résultat identique
+# tant que Yahoo ne corrige pas ses données), sans fichier d'état.
+# ---------------------------------------------------------------------------------------------
+DEBUT_SIM = "2027-01-01"     # point de départ : les signaux de la dernière séance de 2026 sont achetés à la 1re séance de 2027
+CAPITAL_SIM = 100000.0       # capital fictif de référence (le résultat est lu en %, la page l'applique à ton capital)
+RISQUE_TRADE = 0.01          # part du capital risquée à chaque trade (entrée − stop)
+MAX_POSITIONS = 10           # nombre maximum de positions ouvertes en même temps
+FRAIS_SIM = 0.001            # frais à l'achat et à la vente (0,1 %)
+DUREE_MAX_SIM = 30           # séances maximum de détention : sortie à la clôture au-delà
+PARAMS_SIM = {"capital": CAPITAL_SIM, "risque": RISQUE_TRADE, "max": MAX_POSITIONS, "frais": FRAIS_SIM, "duree": DUREE_MAX_SIM}
+
+
+def taux_historique(demo=False, index=None):
+    """EUR/USD de chaque séance (dollars pour 1 euro). Renvoie une série alignée sur `index`, ou None."""
+    try:
+        if demo:
+            return pd.Series(1.10, index=index)
+        import yfinance as yf
+        h = yf.download("EURUSD=X", period="3y", interval="1d", progress=False, auto_adjust=False)
+        s = h["Close"]
+        if isinstance(s, pd.DataFrame):
+            s = s.iloc[:, 0]
+        s = s.dropna()
+        if getattr(s.index, "tz", None) is not None:
+            s = s.tz_localize(None)
+        s.index = s.index.normalize()
+        if s.empty:
+            return None
+        return s.reindex(s.index.union(index)).ffill().bfill().reindex(index)
+    except Exception as e:
+        DIAG["sim_fx_erreur"] = str(e)[:100]
+        return None
+
+
+def simuler(donnees, analyses, taux, demo=False, debut=None):
+    """Rejoue la méthode depuis `debut`. Règles : achat à l'ouverture de la séance qui suit le signal ; stop et objectif
+    de l'alerte ; si le stop et l'objectif sont touchés le même jour, le stop est supposé touché en premier ; un gap
+    au-delà du stop se solde au prix d'ouverture ; achats classés par meilleur rapport gain/risque."""
+    debut = pd.Timestamp(debut or DEBUT_SIM)
+    dates = sorted({d for df in donnees.values() for d in df.index})
+    sortie = {"debut": debut.strftime("%Y-%m-%d"), "params": PARAMS_SIM, "equity": [], "trades": [], "ouvertes": [],
+              "ignores": [], "mois": {}, "derniere": None, "demarre": False}
+    if not dates:
+        return sortie
+    sortie["derniere"] = dates[-1].strftime("%Y-%m-%d")
+    avant = [d for d in dates if d < debut]
+    apres = [d for d in dates if d >= debut]
+    if not apres:
+        return sortie
+    sortie["demarre"] = True
+    fx_serie = taux_historique(demo, pd.DatetimeIndex(dates))
+    cste = float(taux) if taux else 1.10
+    if fx_serie is None:
+        DIAG["sim_fx_fixe"] = True
+
+    def fx(code, d):
+        if code.endswith(".PA"):
+            return 1.0
+        v = float(fx_serie.get(d, cste)) if fx_serie is not None else cste
+        return v if v > 0.3 else cste
+
+    # signaux (code -> {date: (stop, objectif)}) : seulement ceux utiles (à partir de la veille du départ)
+    depart_signaux = avant[-1] if avant else apres[0]
+    signaux = {}
+    for code, a in analyses.items():
+        df = donnees[code]
+        sel = a.index[(a.signal.values) & (a.index >= depart_signaux)]
+        for d in sel:
+            i = df.index.get_loc(d)
+            n = niveaux(float(df.Close.iloc[i]), float(df.Low.iloc[i]), float(a.mm50.iloc[i]))
+            signaux.setdefault(code, {})[d] = (n["stop"], n["objectif"])
+    pos, cash, attente, trades, equity = {}, CAPITAL_SIM, [], [], []
+    ignores = []
+    dernier_cours = {}
+
+    def valeur_positions(d):
+        t = 0.0
+        for code, p in pos.items():
+            t += p["qty"] * dernier_cours.get(code, p["px"]) / fx(code, d)
+        return t
+
+    sessions = ([avant[-1]] if avant else []) + apres
+    for k, d in enumerate(sessions):
+        actif = d >= debut
+        if actif:
+            # 1) achats décidés à la séance précédente, classés par meilleur rapport gain/risque
+            equite_veille = cash + valeur_positions(d)
+            candidats, reste = [], []
+            for code, dsig, stop, obj in attente:
+                df = donnees[code]
+                if d not in df.index:
+                    if (d - dsig).days <= 5:
+                        reste.append((code, dsig, stop, obj))      # pas de cotation ce jour-là : on réessaie à la séance suivante
+                    continue
+                o = float(df.Open.loc[d])
+                ratio = (obj - o) / (o - stop) if o > stop else -1
+                candidats.append((ratio, code, dsig, stop, obj, o))
+            attente = reste
+            for ratio, code, dsig, stop, obj, o in sorted(candidats, key=lambda x: -x[0]):
+                raison = None
+                if code in pos:
+                    raison = "déjà en portefeuille"
+                elif len(pos) >= MAX_POSITIONS:
+                    raison = "portefeuille plein"
+                elif o <= stop:
+                    raison = "ouverture sous le stop"
+                elif o >= obj:
+                    raison = "ouverture au-dessus de l'objectif"
+                else:
+                    f = fx(code, d)
+                    risque_unite = (o - stop) / f
+                    qty = min(RISQUE_TRADE * equite_veille / risque_unite, equite_veille / MAX_POSITIONS / (o / f),
+                              cash / (1 + FRAIS_SIM) / (o / f))
+                    qty = int(qty)
+                    if qty < 1:
+                        raison = "capital insuffisant"
+                    else:
+                        cout = qty * o / f
+                        cash -= cout * (1 + FRAIS_SIM)
+                        pos[code] = {"qty": qty, "px": o, "stop": stop, "obj": obj, "d": d, "fx": f, "n": 0, "fr": cout * FRAIS_SIM,
+                                     "sig": dsig}
+                if raison:
+                    ignores.append({"c": code, "d": d.strftime("%Y-%m-%d"), "raison": raison})
+            # 2) sorties (y compris le jour même de l'achat)
+            for code in list(pos):
+                df = donnees[code]
+                p = pos[code]
+                if d not in df.index:
+                    continue
+                o, h, l, c = (float(df[x].loc[d]) for x in ("Open", "High", "Low", "Close"))
+                dernier_cours[code] = c
+                p["n"] += 1
+                sor = None
+                if o <= p["stop"]:
+                    sor = (o, "stop")
+                elif l <= p["stop"]:
+                    sor = (p["stop"], "stop")
+                elif o >= p["obj"]:
+                    sor = (o, "objectif")
+                elif h >= p["obj"]:
+                    sor = (p["obj"], "objectif")
+                elif p["n"] >= DUREE_MAX_SIM:
+                    sor = (c, "durée")
+                if sor:
+                    f = fx(code, d)
+                    net = p["qty"] * sor[0] / f * (1 - FRAIS_SIM)
+                    cash += net
+                    cout = p["qty"] * p["px"] / p["fx"]
+                    pnl = net - cout - p["fr"]
+                    trades.append({"c": code, "de": p["d"].strftime("%Y-%m-%d"), "ds": d.strftime("%Y-%m-%d"), "pe": round(p["px"], 4),
+                                   "ps": round(sor[0], 4), "stop": round(p["stop"], 4), "obj": round(p["obj"], 4), "qty": p["qty"],
+                                   "fe": round(p["fx"], 5), "fs": round(f, 5), "motif": sor[1], "pct": round(pnl / (cout + p["fr"]) * 100, 2), "eur": round(pnl, 2),
+                                   "j": int(p["n"])})
+                    del pos[code]
+        # mise à jour des derniers cours pour la valorisation
+        for code in pos:
+            df = donnees[code]
+            if d in df.index:
+                dernier_cours[code] = float(df.Close.loc[d])
+        if actif:
+            equity.append([d.strftime("%Y-%m-%d"), round(cash + valeur_positions(d), 2)])
+        # 3) nouveaux signaux de cette séance : achat à l'ouverture de la suivante
+        for code, sigs in signaux.items():
+            if d in sigs and d in donnees[code].index:
+                attente.append((code, d, sigs[d][0], sigs[d][1]))
+    sortie["equity"] = equity
+    sortie["trades"] = trades
+    sortie["ignores"] = ignores[-80:]
+    sortie["ouvertes"] = [{"c": code, "de": p["d"].strftime("%Y-%m-%d"), "pe": round(p["px"], 4), "stop": round(p["stop"], 4),
+                           "obj": round(p["obj"], 4), "qty": p["qty"], "fe": round(p["fx"], 5), "now": round(dernier_cours.get(code, p["px"]), 4),
+                           "pct": round((dernier_cours.get(code, p["px"]) / p["px"] - 1) * 100, 2), "j": int(p["n"])}
+                          for code, p in pos.items()]
+    sortie["cash"] = round(cash, 2)
+    # synthèse par mois (rendement du simulateur, trades clôturés)
+    base, mois_prec = CAPITAL_SIM, None
+    par_mois = {}
+    for dstr, v in equity:
+        par_mois.setdefault(dstr[:7], []).append(v)
+    for m, vals in par_mois.items():
+        fin = vals[-1]
+        deb = base
+        sortie["mois"][m] = {"debut": round(deb, 2), "fin": fin, "ret": round((fin / deb - 1) * 100, 3)}
+        base = fin
+    return sortie
 def _num(v, d=4):
     v = float(v)
     return round(v, d) if np.isfinite(v) else None
@@ -2029,12 +2374,26 @@ def indices_mensuels(demo):
     return sortie
 
 
+def simulation(donnees, analyses, taux, demo):
+    try:
+        s = simuler(donnees, analyses, taux, demo, DEBUT_DEMO if demo else None)
+        DIAG["sim_trades"], DIAG["sim_ouvertes"] = len(s["trades"]), len(s["ouvertes"])
+        return s
+    except Exception as e:                      # le simulateur ne doit jamais empêcher la page de se construire
+        DIAG["sim_erreur"] = f"{type(e).__name__}: {e}"[:160]
+        return None
+
+
+DEBUT_DEMO = (dt.date.today() - dt.timedelta(days=200)).isoformat()      # en démonstration : démarre il y a 200 jours
+
+
 def construire_donnees(donnees, zones, demo, taux=None):
     """Toutes les données affichées par la page (le calcul reste ici, l'affichage se fait dans le navigateur)."""
-    signaux, repli, cours, histo = [], [], {}, []
+    signaux, repli, cours, histo, analyses = [], [], {}, [], {}
     for code, df in donnees.items():
         cours[code] = [_num(df.Close.iloc[-1]), _num(df.Close.iloc[-2]), f"{df.index[-1]:%d/%m}"]
         a = analyser(df)
+        analyses[code] = a
         d = a.iloc[-1]
         # signaux des 4 séances précédentes et ce qui s'est passé depuis (stop ou objectif touché en premier)
         for i in range(max(0, len(df) - 5), len(df) - 1):
@@ -2075,7 +2434,7 @@ def construire_donnees(donnees, zones, demo, taux=None):
     DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
     return {"evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
-            "indices": indices_mensuels(demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
+            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
@@ -2106,6 +2465,11 @@ def main():
     anciennes = sorted(c for c, df in donnees.items() if df.index[-1] < derniere)
     print(f"VERIFICATION : {len(anciennes)} action(s) dont la dernière bougie est plus ancienne"
           + (" : " + ", ".join(f"{c} ({donnees[c].index[-1]:%d/%m})" for c in anciennes[:25]) if anciennes else ""))
+    if "sim_erreur" in DIAG:
+        print("VERIFICATION : simulateur en erreur : " + DIAG["sim_erreur"])
+    elif "sim_trades" in DIAG:
+        print(f"VERIFICATION : simulateur : {DIAG['sim_trades']} trade(s) clos, {DIAG['sim_ouvertes']} position(s) ouverte(s)"
+              + (" ; taux EUR/USD du jour utilisé faute d'historique" if DIAG.get("sim_fx_fixe") else ""))
     print(f"VERIFICATION : date du serveur (UTC) {dt.datetime.now(dt.timezone.utc):%d/%m/%Y %H:%M}")
     if "retard_avant" in DIAG:
         print(f"VERIFICATION : rattrapage des bougies en retard : {DIAG['retard_avant']} avant, "
