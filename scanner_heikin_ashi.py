@@ -1655,6 +1655,11 @@ function vuePerformance(){
 
 /* simulateur : portefeuille fictif qui applique la méthode, comparé au tien */
 var RAISON_MOTIF={stop:"stop touché",objectif:"objectif atteint","durée":"durée maximale"};
+function paliersTxt(Sm,K){
+  var p=Sm?Sm.params.paliers:[[0.5,.05],[1,.08],[1.5,.12],[2,.17],[3,.23],[4,.33],[null,.45]],prev=null;
+  return p.map(function(x){var t=prev==null?"moins de "+nf(x[0],1):(x[0]==null?nf(prev,1)+" et plus":"de "+nf(prev,1)+" à "+nf(x[0],1));prev=x[0];
+    return t+" : "+nf(x[1]*100,0)+" % du capital"+(K?" (≈ "+eur(x[1]*K,0)+")":"")}).join(" ; ");
+}
 function simCapital(){var o=P.obj27;return o&&o.depart?totRel(o.depart):null}
 function libMois(k){var a=k.split("-");return MOIS[+a[1]-1]+" "+a[0]}
 function dEur(c,x,f){return c.endsWith(".PA")?x:x/f}
@@ -1757,7 +1762,8 @@ function vueSimulateur(){
   var regles='<details class="regles"><summary>Règles du simulateur</summary><ul>'+
     '<li>Il part du même capital que toi au 1er janvier (en pourcentage : le résultat est appliqué à ton point de départ saisi dans Performance).</li>'+
     '<li>Il achète à l\'ouverture de la séance qui suit chaque alerte doji, avec le stop et l\'objectif de l\'alerte.</li>'+
-    '<li>Il risque '+nf(Sm?Sm.params.risque*100:1,0)+' % du capital par trade (écart entre le prix d\'achat et le stop), au plus '+(Sm?Sm.params.max:10)+' positions à la fois, chacune limitée à 1/'+(Sm?Sm.params.max:10)+' du capital. Si plusieurs signaux arrivent le même jour, il prend d\'abord le meilleur rapport gain/risque.</li>'+
+    '<li>La taille de chaque position dépend du rapport gain/risque au prix d\'achat (écart jusqu\'à l\'objectif ÷ écart jusqu\'au stop) : '+paliersTxt(Sm,K)+'. Même un signal défavorable est acheté, en petit, pour voir s\'il vaut quelque chose.</li>'+
+    '<li>Garde-fou : si le stop est touché, la perte ne dépasse pas '+nf(Sm?Sm.params.perte_max*100:1.5,1)+' % du capital (la taille est réduite si le stop est très éloigné). Pas de nombre maximum de positions : seul l\'argent disponible limite les achats. Si plusieurs signaux arrivent le même jour, il prend d\'abord le meilleur rapport gain/risque.</li>'+
     '<li>Il vend au stop ou à l\'objectif. Si les deux sont touchés le même jour, il suppose le stop touché en premier. Un gap au-delà du stop se solde au prix d\'ouverture. Sortie à la clôture après '+(Sm?Sm.params.duree:30)+' séances.</li>'+
     '<li>Frais de '+nf(Sm?Sm.params.frais*100:0.1,1)+' % à l\'achat et à la vente. Les cours de Yahoo sont quotidiens : un résultat réel peut différer.</li></ul></details>';
   if(!Sm)return h+'<div class="vide"><b>Simulateur indisponible</b>Le calcul n\'a pas abouti dans cette mise à jour. Relance « Tableau de bord » dans GitHub ; si le message revient, regarde la ligne « simulateur » du journal.</div>'+regles+note();
@@ -1769,7 +1775,7 @@ function vueSimulateur(){
   h+='<div class="kpis">'+tuile("Simulateur depuis le début",pc(cum,2),(K?eurS(cum/100*K,0)+" sur ton capital":"à fin "+fd(last?last[0]:""))+"",cl(cum))+
     tuile("Toi",mine==null?"—":pc(mine,2),mine==null?"saisis tes relevés dans Performance":"à fin "+MOIS[+lm.key.slice(5)-1].toLowerCase()+", hors versements",mine==null?"":cl(mine))+
     tuile("Écart",mine==null?"—":(mine-sCmp>=0?"+":"−")+nf(Math.abs(mine-sCmp),2)+" pt",mine==null?"à calculer":"toi moins simulateur, même date",mine==null?"":cl(mine-sCmp))+
-    tuile("Positions ouvertes",Sm.ouvertes.length+" / "+Sm.params.max,statsLigne(nClos,gagn,moyenne(Sm.trades.map(function(t){return t.pct}))),"")+'</div>';
+    tuile("Positions ouvertes",String(Sm.ouvertes.length),statsLigne(nClos,gagn,moyenne(Sm.trades.map(function(t){return t.pct}))),"")+'</div>';
   if(!K)h+='<p class="aide" style="margin:10px 0 0">Saisis ton point de départ (Performance &gt; Objectif) pour voir les montants en euros sur ton capital.</p>';
   h+='<section><h2>Courbe comparée</h2><div class="carte">'+chartSim(c)+'</div></section>';
   var mois=Object.keys(Sm.mois).sort().reverse();
@@ -1780,11 +1786,11 @@ function vueSimulateur(){
   h+=mois.map(function(m){return carteMois(m,c)}).join("")+'</section>';
   var o=Sm.ouvertes;
   h+='<section><h2>Positions ouvertes du simulateur <span class="n">'+o.length+'</span></h2>';
-  h+=o.length?'<div class="tw"><table><tr><th>Action</th><th>Achat</th><th>Stop</th><th>Objectif</th><th>Cours</th><th>Résultat</th><th>Durée</th></tr>'+o.map(function(x){return '<tr><td>'+esc(NOM(x.c))+' <span class="tick">'+esc(TICK(x.c))+'</span></td><td>'+fd(x.de)+"<br>"+pxSim(x.c,x.pe,x.fe)+'</td><td>'+nf(x.stop)+" "+dev(x.c)+'</td><td>'+nf(x.obj)+" "+dev(x.c)+'</td><td>'+nf(x.now)+" "+dev(x.c)+'</td><td class="'+cl(x.pct)+'"><b>'+pc(x.pct,1)+'</b></td><td>'+x.j+' séance'+(x.j>1?"s":"")+'</td></tr>'}).join("")+'</table></div>':'<div class="vide">Aucune position ouverte.</div>';
+  h+=o.length?'<div class="tw"><table><tr><th>Action</th><th>Achat</th><th>Taille</th><th>Stop</th><th>Objectif</th><th>Cours</th><th>Résultat</th><th>Durée</th></tr>'+o.map(function(x){return '<tr><td>'+esc(NOM(x.c))+' <span class="tick">'+esc(TICK(x.c))+'</span></td><td>'+fd(x.de)+"<br>"+pxSim(x.c,x.pe,x.fe)+'</td><td>'+nf(x.tp,0)+' %'+(K?'<br><small>≈ '+eur(x.tp/100*K,0)+'</small>':'')+'<br><small>gain/risque '+nf(x.r,1)+'</small></td><td>'+nf(x.stop)+" "+dev(x.c)+'</td><td>'+nf(x.obj)+" "+dev(x.c)+'</td><td>'+nf(x.now)+" "+dev(x.c)+'</td><td class="'+cl(x.pct)+'"><b>'+pc(x.pct,1)+'</b></td><td>'+x.j+' séance'+(x.j>1?"s":"")+'</td></tr>'}).join("")+'</table></div>':'<div class="vide">Aucune position ouverte.</div>';
   h+='</section>';
   var t=Sm.trades.slice().reverse().slice(0,40);
   h+='<section><h2>Trades clos du simulateur <span class="n">'+Sm.trades.length+'</span></h2>';
-  h+=t.length?'<div class="tw"><table><tr><th>Sortie</th><th>Action</th><th>Achat</th><th>Vente</th><th>Motif</th><th>Résultat</th><th>Durée</th></tr>'+t.map(function(x){return '<tr><td>'+fd(x.ds)+'</td><td>'+esc(NOM(x.c))+' <span class="tick">'+esc(TICK(x.c))+'</span></td><td>'+fd(x.de)+"<br>"+pxSim(x.c,x.pe,x.fe)+'</td><td>'+pxSim(x.c,x.ps,x.fs)+'</td><td>'+RAISON_MOTIF[x.motif]+'</td><td class="'+cl(x.pct)+'"><b>'+pc(x.pct,1)+'</b>'+(K?'<br><small>'+eurS(x.eur/Sm.params.capital*K,0)+'</small>':"")+'</td><td>'+x.j+' j</td></tr>'}).join("")+'</table></div>'+(Sm.trades.length>40?'<p class="aide" style="margin-top:8px">Les 40 derniers trades sont affichés.</p>':""):'<div class="vide">Aucun trade clos pour l\'instant.</div>';
+  h+=t.length?'<div class="tw"><table><tr><th>Sortie</th><th>Action</th><th>Achat</th><th>Taille</th><th>Vente</th><th>Motif</th><th>Résultat</th><th>Durée</th></tr>'+t.map(function(x){return '<tr><td>'+fd(x.ds)+'</td><td>'+esc(NOM(x.c))+' <span class="tick">'+esc(TICK(x.c))+'</span></td><td>'+fd(x.de)+"<br>"+pxSim(x.c,x.pe,x.fe)+'</td><td>'+nf(x.tp,0)+' %'+(K?'<br><small>≈ '+eur(x.tp/100*K,0)+'</small>':'')+'</td><td>'+pxSim(x.c,x.ps,x.fs)+'</td><td>'+RAISON_MOTIF[x.motif]+'</td><td class="'+cl(x.pct)+'"><b>'+pc(x.pct,1)+'</b>'+(K?'<br><small>'+eurS(x.eur/Sm.params.capital*K,0)+'</small>':"")+'</td><td>'+x.j+' j</td></tr>'}).join("")+'</table></div>'+(Sm.trades.length>40?'<p class="aide" style="margin-top:8px">Les 40 derniers trades sont affichés.</p>':""):'<div class="vide">Aucun trade clos pour l\'instant.</div>';
   var ig=Sm.ignores.length;
   h+='</section>'+(ig?'<p class="aide">'+ig+' signal'+(ig>1?"aux":"")+' non pris par le simulateur (portefeuille plein, ouverture sous le stop…). Dernier : '+esc(NOM(Sm.ignores[ig-1].c))+', '+esc(Sm.ignores[ig-1].raison)+'.</p>':"");
   return h+regles+note();
@@ -2087,11 +2093,20 @@ def telecharger(codes):
 # ---------------------------------------------------------------------------------------------
 DEBUT_SIM = "2027-01-01"     # point de départ : les signaux de la dernière séance de 2026 sont achetés à la 1re séance de 2027
 CAPITAL_SIM = 100000.0       # capital fictif de référence (le résultat est lu en %, la page l'applique à ton capital)
-RISQUE_TRADE = 0.01          # part du capital risquée à chaque trade (entrée − stop)
-MAX_POSITIONS = 10           # nombre maximum de positions ouvertes en même temps
+# taille de la position (part du capital) selon le rapport gain/risque au prix d'achat : (borne haute du rapport, part du capital)
+PALIERS_SIM = [(0.5, 0.05), (1.0, 0.08), (1.5, 0.12), (2.0, 0.17), (3.0, 0.23), (4.0, 0.33), (float("inf"), 0.45)]
+PERTE_MAX_SIM = 0.015        # perte maximale si le stop est touché : 1,5 % du capital (réduit la taille si le stop est très éloigné)
 FRAIS_SIM = 0.001            # frais à l'achat et à la vente (0,1 %)
 DUREE_MAX_SIM = 30           # séances maximum de détention : sortie à la clôture au-delà
-PARAMS_SIM = {"capital": CAPITAL_SIM, "risque": RISQUE_TRADE, "max": MAX_POSITIONS, "frais": FRAIS_SIM, "duree": DUREE_MAX_SIM}
+PARAMS_SIM = {"capital": CAPITAL_SIM, "paliers": [[None if b == float("inf") else b, p] for b, p in PALIERS_SIM], "perte_max": PERTE_MAX_SIM,
+              "frais": FRAIS_SIM, "duree": DUREE_MAX_SIM}
+
+
+def part_capital(ratio):
+    for borne, part in PALIERS_SIM:
+        if ratio < borne:
+            return part
+    return PALIERS_SIM[-1][1]
 
 
 def taux_historique(demo=False, index=None):
@@ -2184,25 +2199,23 @@ def simuler(donnees, analyses, taux, demo=False, debut=None):
                 raison = None
                 if code in pos:
                     raison = "déjà en portefeuille"
-                elif len(pos) >= MAX_POSITIONS:
-                    raison = "portefeuille plein"
                 elif o <= stop:
                     raison = "ouverture sous le stop"
                 elif o >= obj:
                     raison = "ouverture au-dessus de l'objectif"
                 else:
                     f = fx(code, d)
-                    risque_unite = (o - stop) / f
-                    qty = min(RISQUE_TRADE * equite_veille / risque_unite, equite_veille / MAX_POSITIONS / (o / f),
-                              cash / (1 + FRAIS_SIM) / (o / f))
-                    qty = int(qty)
-                    if qty < 1:
-                        raison = "capital insuffisant"
+                    cible = part_capital(ratio) * equite_veille / (o / f)                     # taille selon la qualité du signal
+                    plafond = PERTE_MAX_SIM * equite_veille / ((o - stop) / f)                # perte au stop limitée
+                    dispo = cash / (1 + FRAIS_SIM) / (o / f)
+                    qty = int(min(cible, plafond, dispo))
+                    if qty < 1 or qty < 0.5 * int(min(cible, plafond)):
+                        raison = "cash insuffisant"
                     else:
                         cout = qty * o / f
                         cash -= cout * (1 + FRAIS_SIM)
                         pos[code] = {"qty": qty, "px": o, "stop": stop, "obj": obj, "d": d, "fx": f, "n": 0, "fr": cout * FRAIS_SIM,
-                                     "sig": dsig}
+                                     "sig": dsig, "tp": cout / equite_veille * 100, "r": ratio}
                 if raison:
                     ignores.append({"c": code, "d": d.strftime("%Y-%m-%d"), "raison": raison})
             # 2) sorties (y compris le jour même de l'achat)
@@ -2233,7 +2246,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None):
                     pnl = net - cout - p["fr"]
                     trades.append({"c": code, "de": p["d"].strftime("%Y-%m-%d"), "ds": d.strftime("%Y-%m-%d"), "pe": round(p["px"], 4),
                                    "ps": round(sor[0], 4), "stop": round(p["stop"], 4), "obj": round(p["obj"], 4), "qty": p["qty"],
-                                   "fe": round(p["fx"], 5), "fs": round(f, 5), "motif": sor[1], "pct": round(pnl / (cout + p["fr"]) * 100, 2), "eur": round(pnl, 2),
+                                   "fe": round(p["fx"], 5), "fs": round(f, 5), "tp": round(p["tp"], 1), "r": round(p["r"], 2), "motif": sor[1], "pct": round(pnl / (cout + p["fr"]) * 100, 2), "eur": round(pnl, 2),
                                    "j": int(p["n"])})
                     del pos[code]
         # mise à jour des derniers cours pour la valorisation
@@ -2251,7 +2264,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None):
     sortie["trades"] = trades
     sortie["ignores"] = ignores[-80:]
     sortie["ouvertes"] = [{"c": code, "de": p["d"].strftime("%Y-%m-%d"), "pe": round(p["px"], 4), "stop": round(p["stop"], 4),
-                           "obj": round(p["obj"], 4), "qty": p["qty"], "fe": round(p["fx"], 5), "now": round(dernier_cours.get(code, p["px"]), 4),
+                           "obj": round(p["obj"], 4), "qty": p["qty"], "tp": round(p["tp"], 1), "r": round(p["r"], 2), "fe": round(p["fx"], 5), "now": round(dernier_cours.get(code, p["px"]), 4),
                            "pct": round((dernier_cours.get(code, p["px"]) / p["px"] - 1) * 100, 2), "j": int(p["n"])}
                           for code, p in pos.items()]
     sortie["cash"] = round(cash, 2)
