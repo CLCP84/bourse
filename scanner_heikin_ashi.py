@@ -1660,7 +1660,7 @@ function vuePerformance(){
 }
 
 /* simulateur : portefeuille fictif qui applique la méthode, comparé au tien */
-var RAISON_MOTIF={stop:"stop touché",objectif:"objectif atteint","durée":"durée maximale"};
+var RAISON_MOTIF={stop:"stop touché",objectif:"objectif atteint","durée":"durée maximale",signal:"signal de vente"};
 function paliersTxt(Sm,K){
   var p=Sm?Sm.params.paliers:[[0.5,.05],[1,.08],[1.5,.12],[2,.17],[3,.23],[4,.33],[null,.45]],prev=null;
   return p.map(function(x){var t=prev==null?"moins de "+nf(x[0],1):(x[0]==null?nf(prev,1)+" et plus":"de "+nf(prev,1)+" à "+nf(x[0],1));prev=x[0];
@@ -1769,7 +1769,7 @@ function analyseSim(Sm){
   var ds=function(t){return (t.pe-t.stop)/t.pe*100};
   h+=tableStat(Sm,"Par distance entre l\'achat et le stop",[["moins de 2 %",function(t){return ds(t)<2}],["de 2 à 4 %",function(t){return ds(t)>=2&&ds(t)<4}],["de 4 à 6 %",function(t){return ds(t)>=4&&ds(t)<6}],["6 % et plus",function(t){return ds(t)>=6}]]);
   h+=tableStat(Sm,"Par durée de détention",[["1 à 2 séances",function(t){return t.j<=2}],["3 à 5 séances",function(t){return t.j>=3&&t.j<=5}],["6 à 10 séances",function(t){return t.j>=6&&t.j<=10}],["11 à 20 séances",function(t){return t.j>=11&&t.j<=20}],["plus de 20 séances",function(t){return t.j>20}]]);
-  h+=tableStat(Sm,"Par motif de sortie",[["stop touché",function(t){return t.motif==="stop"}],["objectif atteint",function(t){return t.motif==="objectif"}],["durée maximale",function(t){return t.motif==="durée"}]]);
+  h+=tableStat(Sm,"Par motif de sortie",[["stop touché",function(t){return t.motif==="stop"}],["objectif atteint",function(t){return t.motif==="objectif"}],["durée maximale",function(t){return t.motif==="durée"}],["signal de vente (doji rouge)",function(t){return t.motif==="signal"}]]);
   var st=T.filter(function(t){return t.motif==="stop"}),gap=st.filter(function(t){return t.ps<t.stop*0.9995});
   if(st.length)h+='<p class="aide" style="margin:-4px 0 12px">Sur '+st.length+' stop'+(st.length>1?"s":"")+' touché'+(st.length>1?"s":"")+', '+gap.length+' '+(gap.length>1?"ont été exécutés":"a été exécuté")+' en gap (sous le niveau du stop). Perte moyenne des stops : '+pc(moyenne(st.map(function(t){return t.pct})),1)+', pour '+pc(-moyenne(st.map(function(t){return (t.pe-t.stop)/t.pe*100})),1)+' prévus (hors frais et gaps).</p>';
   var zs={};T.forEach(function(t){zs[ZONE(t.c)||"Autre"]=1});
@@ -1777,7 +1777,7 @@ function analyseSim(Sm){
   return h+'</section>';
 }
 
-var COUL_VAR=["#8a94a6","#2563eb","#16a34a","#d97706","#9333ea"];
+var COUL_VAR=["#8a94a6","#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777"];
 function chartVar(V,Sm){
   var id="g"+(++gid),W=chartW(),H=240,L=50,R=14,T=14,B=30;
   var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+(ESS()?Math.max(100*864e5,(new Date(Sm.derniere+"T00:00:00Z").getTime()-t0)*1.08):365*864e5);
@@ -1789,8 +1789,8 @@ function chartVar(V,Sm){
   var ini=["J","F","M","A","M","J","J","A","S","O","N","D"],d0=new Date(t0);
   for(var i=0;i<12;i++){var tm=Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth()+i,1),mm=new Date(tm).getUTCMonth();if(tm>=t0&&tm<t1)s+='<text x="'+X(tm+15*864e5).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+ini[mm]+'</text>'}
   V.forEach(function(v,k){var pts=[[Sm.debut,0]].concat(v.courbe);
-    s+='<path fill="none" stroke="'+COUL_VAR[k%5]+'" stroke-width="'+(k===0?2.4:1.8)+'"'+(k===0?' stroke-dasharray="5 3"':'')+' stroke-linejoin="round" d="'+pts.map(function(p,i){return (i?"L":"M")+X(new Date(p[0]+"T00:00:00Z").getTime()).toFixed(1)+","+Y(p[1]).toFixed(1)}).join("")+'"/>';
-    var q=pts[pts.length-1];s+='<circle r="4" fill="'+COUL_VAR[k%5]+'" cx="'+X(new Date(q[0]+"T00:00:00Z").getTime()).toFixed(1)+'" cy="'+Y(q[1]).toFixed(1)+'" data-tip="'+esc(v.nom+" · "+pc(q[1],2))+'"/>'});
+    s+='<path fill="none" stroke="'+COUL_VAR[k%COUL_VAR.length]+'" stroke-width="'+(k===0?2.4:1.8)+'"'+(k===0?' stroke-dasharray="5 3"':'')+' stroke-linejoin="round" d="'+pts.map(function(p,i){return (i?"L":"M")+X(new Date(p[0]+"T00:00:00Z").getTime()).toFixed(1)+","+Y(p[1]).toFixed(1)}).join("")+'"/>';
+    var q=pts[pts.length-1];s+='<circle r="4" fill="'+COUL_VAR[k%COUL_VAR.length]+'" cx="'+X(new Date(q[0]+"T00:00:00Z").getTime()).toFixed(1)+'" cy="'+Y(q[1]).toFixed(1)+'" data-tip="'+esc(v.nom+" · "+pc(q[1],2))+'"/>'});
   s+='</svg>';
   AFTER.push(function(){var g=$("#"+id);if(!g)return;function mv(e){var el=e.target.closest("[data-tip]");if(el)showTip(e,el.getAttribute("data-tip"));else hideTip()}
     g.addEventListener("pointermove",mv);g.addEventListener("pointerdown",mv);g.addEventListener("pointerleave",hideTip)});
@@ -1799,9 +1799,9 @@ function chartVar(V,Sm){
 function blocVariantes(Sm){
   var V=D.variantes&&D.variantes[ESS()?"essai":"officiel"];if(!V||!V.length)return "";
   var h='<section><h2>Comparer des variantes de règles</h2><p class="aide" style="margin:0 0 10px">Les mêmes signaux, rejoués avec d\'autres règles. <b>Rien n\'est modifié dans le simulateur ci-dessus.</b> Si une variante va mieux, ce n\'est pas une preuve : on peut toujours trouver une règle qui améliore le passé. Le plus sûr est de choisir avant le 4 janvier, puis de ne plus changer et de juger sur 2027.</p><div class="carte stat">'+chartVar(V,Sm)+
-    '<div class="legende-o">'+V.map(function(v,k){return '<span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:'+COUL_VAR[k%5]+';margin-right:6px;vertical-align:middle"></i>'+esc(v.nom)+'</span>'}).join("")+'</div></div>';
+    '<div class="legende-o">'+V.map(function(v,k){return '<span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:6px;vertical-align:middle"></i>'+esc(v.nom)+'</span>'}).join("")+'</div></div>';
   h+='<div class="carte stat"><div class="tw"><table><tr><th>Variante</th><th>Rendement</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
-    V.map(function(v,k){return '<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+COUL_VAR[k%5]+';margin-right:7px"></i><b>'+esc(v.nom)+'</b><br><small>'+esc(v.desc)+'</small></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td>'+v.n+'</td><td>'+(v.n?nf(v.gagnants/v.n*100,0)+" %":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'}).join("")+'</table></div></div></section>';
+    V.map(function(v,k){return '<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:7px"></i><b>'+esc(v.nom)+'</b><br><small>'+esc(v.desc)+'</small></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td>'+v.n+'</td><td>'+(v.n?nf(v.gagnants/v.n*100,0)+" %":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'}).join("")+'</table></div></div></section>';
   return h;
 }
 function chartSim(c){
@@ -2217,6 +2217,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     au-delà du stop se solde au prix d'ouverture ; achats classés par meilleur rapport gain/risque."""
     opts = opts or {}
     stop_min, taille_fixe, confirmation = opts.get("stop_min"), opts.get("taille_fixe"), int(opts.get("confirmation") or 0)
+    sortie_sig, duree_max = opts.get("sortie_signal"), int(opts.get("duree_max") or DUREE_MAX_SIM)
     debut = pd.Timestamp(debut or DEBUT_SIM)
     dates = sorted({d for df in donnees.values() for d in df.index})
     sortie = {"debut": debut.strftime("%Y-%m-%d"), "params": PARAMS_SIM, "equity": [], "trades": [], "ouvertes": [],
@@ -2330,15 +2331,19 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
                 dernier_cours[code] = c
                 p["n"] += 1
                 sor = None
+                if sortie_sig and h >= p["obj"]:
+                    p["arme"] = True                                  # objectif (MM50) atteint : il n'ordonne pas la vente, il arme seulement le signal
                 if o <= p["stop"]:
                     sor = (o, "stop")
+                elif p.get("vendre"):
+                    sor = (o, "signal")                               # signal de vente de la veille : vente à l'ouverture
                 elif l <= p["stop"]:
                     sor = (p["stop"], "stop")
-                elif o >= p["obj"]:
+                elif not sortie_sig and o >= p["obj"]:
                     sor = (o, "objectif")
-                elif h >= p["obj"]:
+                elif not sortie_sig and h >= p["obj"]:
                     sor = (p["obj"], "objectif")
-                elif p["n"] >= DUREE_MAX_SIM:
+                elif p["n"] >= duree_max:
                     sor = (c, "durée")
                 if sor:
                     f = fx(code, d)
@@ -2351,6 +2356,13 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
                                    "fe": round(p["fx"], 5), "fs": round(f, 5), "tp": round(p["tp"], 1), "r": round(p["r"], 2), "motif": sor[1], "pct": round(pnl / (cout + p["fr"]) * 100, 2), "eur": round(pnl, 2),
                                    "j": int(p["n"])})
                     del pos[code]
+                elif sortie_sig:
+                    ha = analyses[code]
+                    i = ha.index.get_loc(d)
+                    if i >= 1 and ha.index[i - 1] >= p["d"] and bool(ha.doji.iloc[i - 1]) and ha.c.iloc[i - 1] < ha.o.iloc[i - 1] \
+                            and ha.c.iloc[i] < ha.o.iloc[i]:
+                        if sortie_sig == "toujours" or p.get("arme"):
+                            p["vendre"] = True                        # doji rouge puis bougie rouge : vente à l'ouverture suivante
         # mise à jour des derniers cours pour la valorisation
         for code in pos:
             df = donnees[code]
@@ -2389,6 +2401,12 @@ VARIANTES_SIM = [
     ("taille", "Taille égale", "Chaque position pèse 15 % du capital, quel que soit le rapport gain/risque.", {"taille_fixe": 0.15}),
     ("confirm", "Achat sur confirmation", "On n'achète que si le cours dépasse le plus haut du doji dans les 3 séances qui suivent.", {"confirmation": 3}),
     ("stop2taille", "Stop ≥ 2 % + taille égale", "Les deux premières idées ensemble.", {"stop_min": 0.02, "taille_fixe": 0.15}),
+    ("sortie", "Stop ≥ 2 % + taille égale, sortie sur doji rouge",
+     "L'objectif (MM50) ne vend plus : on garde tant que les bougies tiennent, et on vend à l'ouverture qui suit un doji rouge puis une bougie rouge. Le stop reste actif. Durée maximale portée à 60 séances.",
+     {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "toujours", "duree_max": 60}),
+    ("sortie_obj", "Idem, signal de vente seulement après la MM50",
+     "Comme la précédente, mais le signal de vente ne compte qu'une fois la MM50 atteinte ; avant, seul le stop protège.",
+     {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "apres_objectif", "duree_max": 60}),
 ]
 
 
