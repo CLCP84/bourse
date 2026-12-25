@@ -1798,10 +1798,10 @@ function chartVar(V,Sm){
 }
 function blocVariantes(Sm){
   var V=D.variantes&&D.variantes[ESS()?"essai":"officiel"];if(!V||!V.length)return "";
-  var h='<section><h2>Comparer des variantes de règles</h2><p class="aide" style="margin:0 0 10px">Les mêmes signaux, rejoués avec d\'autres règles. <b>Rien n\'est modifié dans le simulateur ci-dessus.</b> Si une variante va mieux, ce n\'est pas une preuve : on peut toujours trouver une règle qui améliore le passé. Le plus sûr est de choisir avant le 4 janvier, puis de ne plus changer et de juger sur 2027.</p><div class="carte stat">'+chartVar(V,Sm)+
+  var h='<section><h2>Comparer des variantes de règles</h2><p class="aide" style="margin:0 0 10px">Les mêmes signaux, rejoués avec d\'autres règles. <b>Rien n\'est modifié dans le simulateur ci-dessus.</b> « Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise. Si une variante va mieux, ce n\'est pas une preuve : on peut toujours trouver une règle qui améliore le passé. Le plus sûr est de choisir avant le 4 janvier, puis de ne plus changer et de juger sur 2027.</p><div class="carte stat">'+chartVar(V,Sm)+
     '<div class="legende-o">'+V.map(function(v,k){return '<span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:6px;vertical-align:middle"></i>'+esc(v.nom)+'</span>'}).join("")+'</div></div>';
-  h+='<div class="carte stat"><div class="tw"><table><tr><th>Variante</th><th>Rendement</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
-    V.map(function(v,k){return '<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:7px"></i><b>'+esc(v.nom)+'</b><br><small>'+esc(v.desc)+'</small></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td>'+v.n+'</td><td>'+(v.n?nf(v.gagnants/v.n*100,0)+" %":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'}).join("")+'</table></div></div></section>';
+  h+='<div class="carte stat"><div class="tw"><table><tr><th>Variante</th><th>Rendement</th><th>Sans les 3 meilleurs</th><th>Dont positions ouvertes</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
+    V.map(function(v,k){return '<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:7px"></i><b>'+esc(v.nom)+'</b><br><small>'+esc(v.desc)+'</small></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'}).join("")+'</table></div></div></section>';
   return h;
 }
 function chartSim(c){
@@ -2378,7 +2378,8 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     sortie["trades"] = trades
     sortie["ignores"] = ignores[-80:]
     sortie["ouvertes"] = [{"c": code, "de": p["d"].strftime("%Y-%m-%d"), "pe": round(p["px"], 4), "stop": round(p["stop"], 4),
-                           "obj": round(p["obj"], 4), "qty": p["qty"], "tp": round(p["tp"], 1), "r": round(p["r"], 2), "fe": round(p["fx"], 5), "now": round(dernier_cours.get(code, p["px"]), 4),
+                           "obj": round(p["obj"], 4), "qty": p["qty"], "tp": round(p["tp"], 1), "r": round(p["r"], 2), "fe": round(p["fx"], 5), "eur": round(p["qty"] * (dernier_cours.get(code, p["px"]) / fx(code, d) - p["px"] / p["fx"]) - p["fr"], 2),
+                           "now": round(dernier_cours.get(code, p["px"]), 4),
                            "pct": round((dernier_cours.get(code, p["px"]) / p["px"] - 1) * 100, 2), "j": int(p["n"])}
                           for code, p in pos.items()]
     sortie["cash"] = round(cash, 2)
@@ -2420,7 +2421,11 @@ def resume_variante(sortie, cle, libelle, desc):
     for v in vals:
         pic = max(pic, v)
         dd = min(dd, (v / pic - 1) * 100)
-    return {"id": cle, "nom": libelle, "desc": desc, "ret": round((vals[-1] / CAPITAL_SIM - 1) * 100, 2) if vals else 0.0,
+    ouv = sum(o.get("eur", 0.0) for o in sortie["ouvertes"]) / CAPITAL_SIM * 100
+    tous = sorted([t["eur"] for t in tr] + [o.get("eur", 0.0) for o in sortie["ouvertes"]], reverse=True)
+    top3 = sum(x for x in tous[:3] if x > 0) / CAPITAL_SIM * 100
+    ret = round((vals[-1] / CAPITAL_SIM - 1) * 100, 2) if vals else 0.0
+    return {"id": cle, "nom": libelle, "desc": desc, "ouv": round(ouv, 2), "sans3": round(ret - top3, 2), "ret": ret,
             "n": len(tr), "gagnants": len(g), "gain": round(sum(g) / len(g), 2) if g else None,
             "perte": round(sum(p) / len(p), 2) if p else None, "dd": round(dd, 2), "ouvertes": len(sortie["ouvertes"]),
             "courbe": [[d, round(v / CAPITAL_SIM * 100 - 100, 2)] for d, v in eq]}
