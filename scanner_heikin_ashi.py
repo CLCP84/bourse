@@ -1110,7 +1110,7 @@ var uid=function(){return Date.now().toString(36)+Math.random().toString(36).sli
 /* calculs */
 var cours=function(c){return D.cours[c]||null};
 /* cours en direct : lus dans prix.json, publié toutes les 15 minutes par GitHub (aucune donnée du portefeuille n'en sort) */
-var DEPOT="Pat130484/bourse";
+var DEPOT="CLCP84/bourse";
 var LIVE={px:{},t:null,gen:null,ok:0,n:0,err:null,busy:false,fx:false};
 function hParis(ts){try{return new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(ts*1000)).replace(",","")}catch(e){return ""}}
 function hm(ts){try{return new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"}).format(new Date(ts*1000))}catch(e){return ""}}

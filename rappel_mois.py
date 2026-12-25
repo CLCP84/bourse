@@ -16,7 +16,7 @@ import urllib.request
 from zoneinfo import ZoneInfo
 
 SERVEUR = "https://ntfy.sh/"
-PAGE = "https://pat130484.github.io/bourse/#performance"
+PAGE = "https://clcp84.github.io/bourse/#performance"
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
         "octobre", "novembre", "décembre"]
 
