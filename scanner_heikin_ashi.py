@@ -1776,6 +1776,34 @@ function analyseSim(Sm){
   h+=tableStat(Sm,"Par marché",Object.keys(zs).sort().map(function(z){return [z,function(t){return (ZONE(t.c)||"Autre")===z}]}));
   return h+'</section>';
 }
+
+var COUL_VAR=["#8a94a6","#2563eb","#16a34a","#d97706","#9333ea"];
+function chartVar(V,Sm){
+  var id="g"+(++gid),W=chartW(),H=240,L=50,R=14,T=14,B=30;
+  var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+(ESS()?Math.max(100*864e5,(new Date(Sm.derniere+"T00:00:00Z").getTime()-t0)*1.08):365*864e5);
+  var all=[];V.forEach(function(v){v.courbe.forEach(function(p){all.push(p[1])})});
+  var lo=Math.min(0,Math.min.apply(null,all)),hi=Math.max(0,Math.max.apply(null,all)),pad=(hi-lo)*.1||1;lo=lo<0?lo-pad:lo;hi+=pad;
+  var X=function(t){return L+(t-t0)/(t1-t0)*(W-L-R)},Y=function(v){return T+(hi-v)/(hi-lo)*(H-T-B)};
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Rendement cumulé de chaque variante">';
+  ticks(lo,hi,4).forEach(function(v){s+='<line class="'+(v===0?"base":"grid")+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+nf(v,0)+' %</text>'});
+  var ini=["J","F","M","A","M","J","J","A","S","O","N","D"],d0=new Date(t0);
+  for(var i=0;i<12;i++){var tm=Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth()+i,1),mm=new Date(tm).getUTCMonth();if(tm>=t0&&tm<t1)s+='<text x="'+X(tm+15*864e5).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+ini[mm]+'</text>'}
+  V.forEach(function(v,k){var pts=[[Sm.debut,0]].concat(v.courbe);
+    s+='<path fill="none" stroke="'+COUL_VAR[k%5]+'" stroke-width="'+(k===0?2.4:1.8)+'"'+(k===0?' stroke-dasharray="5 3"':'')+' stroke-linejoin="round" d="'+pts.map(function(p,i){return (i?"L":"M")+X(new Date(p[0]+"T00:00:00Z").getTime()).toFixed(1)+","+Y(p[1]).toFixed(1)}).join("")+'"/>';
+    var q=pts[pts.length-1];s+='<circle r="4" fill="'+COUL_VAR[k%5]+'" cx="'+X(new Date(q[0]+"T00:00:00Z").getTime()).toFixed(1)+'" cy="'+Y(q[1]).toFixed(1)+'" data-tip="'+esc(v.nom+" · "+pc(q[1],2))+'"/>'});
+  s+='</svg>';
+  AFTER.push(function(){var g=$("#"+id);if(!g)return;function mv(e){var el=e.target.closest("[data-tip]");if(el)showTip(e,el.getAttribute("data-tip"));else hideTip()}
+    g.addEventListener("pointermove",mv);g.addEventListener("pointerdown",mv);g.addEventListener("pointerleave",hideTip)});
+  return '<div class="graph" id="'+id+'">'+s+'</div>';
+}
+function blocVariantes(Sm){
+  var V=D.variantes&&D.variantes[ESS()?"essai":"officiel"];if(!V||!V.length)return "";
+  var h='<section><h2>Comparer des variantes de règles</h2><p class="aide" style="margin:0 0 10px">Les mêmes signaux, rejoués avec d\'autres règles. <b>Rien n\'est modifié dans le simulateur ci-dessus.</b> Si une variante va mieux, ce n\'est pas une preuve : on peut toujours trouver une règle qui améliore le passé. Le plus sûr est de choisir avant le 4 janvier, puis de ne plus changer et de juger sur 2027.</p><div class="carte stat">'+chartVar(V,Sm)+
+    '<div class="legende-o">'+V.map(function(v,k){return '<span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:'+COUL_VAR[k%5]+';margin-right:6px;vertical-align:middle"></i>'+esc(v.nom)+'</span>'}).join("")+'</div></div>';
+  h+='<div class="carte stat"><div class="tw"><table><tr><th>Variante</th><th>Rendement</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
+    V.map(function(v,k){return '<tr><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+COUL_VAR[k%5]+';margin-right:7px"></i><b>'+esc(v.nom)+'</b><br><small>'+esc(v.desc)+'</small></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td>'+v.n+'</td><td>'+(v.n?nf(v.gagnants/v.n*100,0)+" %":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'}).join("")+'</table></div></div></section>';
+  return h;
+}
 function chartSim(c){
   var Sm=SIM(),cap=Sm.params.capital,id="g"+(++gid),W=chartW(),H=220,L=50,R=14,T=14,B=30;
   var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+(ESS()?Math.max(100*864e5,(new Date(Sm.derniere+"T00:00:00Z").getTime()-t0)*1.08):365*864e5);
@@ -1832,7 +1860,7 @@ function vueSimulateur(){
   if(vs+vt)h+='<p class="aide" style="margin:0 0 10px">Mois gagnés depuis le début : simulateur '+vs+', toi '+vt+'.</p>';
   h+=(nClos<20?'<p class="aide" style="margin:0 0 10px">Avec '+nClos+' trade'+(nClos>1?"s":"")+' clos, le hasard pèse encore beaucoup : un mois ne prouve rien. Attends au moins 3 à 6 mois, et une vingtaine de trades, avant de changer ta façon de faire.</p>':"");
   h+=mois.map(function(m){return carteMois(m,c)}).join("")+'</section>';
-  h+=analyseSim(Sm);
+  h+=analyseSim(Sm)+blocVariantes(Sm);
   var o=Sm.ouvertes;
   h+='<section><h2>Positions ouvertes du simulateur <span class="n">'+o.length+'</span></h2>';
   h+=o.length?'<div class="tw"><table><tr><th>Action</th><th>Achat</th><th>Taille</th><th>Stop</th><th>Objectif</th><th>Cours</th><th>Résultat</th><th>Durée</th></tr>'+o.map(function(x){return '<tr><td>'+esc(NOM(x.c))+' <span class="tick">'+esc(TICK(x.c))+'</span></td><td>'+fd(x.de)+"<br>"+pxSim(x.c,x.pe,x.fe)+'</td><td>'+nf(x.tp,0)+' %'+(K?'<br><small>≈ '+eur(x.tp/100*K,0)+'</small>':'')+'<br><small>gain/risque '+nf(x.r,1)+'</small></td><td>'+nf(x.stop)+" "+dev(x.c)+'</td><td>'+nf(x.obj)+" "+dev(x.c)+'</td><td>'+nf(x.now)+" "+dev(x.c)+'</td><td class="'+cl(x.pct)+'"><b>'+pc(x.pct,1)+'</b></td><td>'+x.j+' séance'+(x.j>1?"s":"")+'</td></tr>'}).join("")+'</table></div>':'<div class="vide">Aucune position ouverte.</div>';
@@ -2183,10 +2211,12 @@ def taux_historique(demo=False, index=None):
         return None
 
 
-def simuler(donnees, analyses, taux, demo=False, debut=None):
+def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     """Rejoue la méthode depuis `debut`. Règles : achat à l'ouverture de la séance qui suit le signal ; stop et objectif
     de l'alerte ; si le stop et l'objectif sont touchés le même jour, le stop est supposé touché en premier ; un gap
     au-delà du stop se solde au prix d'ouverture ; achats classés par meilleur rapport gain/risque."""
+    opts = opts or {}
+    stop_min, taille_fixe, confirmation = opts.get("stop_min"), opts.get("taille_fixe"), int(opts.get("confirmation") or 0)
     debut = pd.Timestamp(debut or DEBUT_SIM)
     dates = sorted({d for df in donnees.values() for d in df.index})
     sortie = {"debut": debut.strftime("%Y-%m-%d"), "params": PARAMS_SIM, "equity": [], "trades": [], "ouvertes": [],
@@ -2219,7 +2249,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None):
         for d in sel:
             i = df.index.get_loc(d)
             n = niveaux(float(df.Close.iloc[i]), float(df.Low.iloc[i]), float(a.mm50.iloc[i]))
-            signaux.setdefault(code, {})[d] = (n["stop"], n["objectif"])
+            signaux.setdefault(code, {})[d] = (n["stop"], n["objectif"], float(df.High.iloc[i]))
     pos, cash, attente, trades, equity = {}, CAPITAL_SIM, [], [], []
     ignores = []
     dernier_cours = {}
@@ -2236,17 +2266,35 @@ def simuler(donnees, analyses, taux, demo=False, debut=None):
         if actif:
             # 1) achats décidés à la séance précédente, classés par meilleur rapport gain/risque
             equite_veille = cash + valeur_positions(d)
-            candidats, reste = [], []
-            for code, dsig, stop, obj in attente:
+            candidats, reste, annules = [], [], []
+            for code, dsig, stop, obj, hi, nb in attente:
                 df = donnees[code]
                 if d not in df.index:
-                    if (d - dsig).days <= 5:
-                        reste.append((code, dsig, stop, obj))      # pas de cotation ce jour-là : on réessaie à la séance suivante
+                    if (d - dsig).days <= 7:
+                        reste.append((code, dsig, stop, obj, hi, nb))      # pas de cotation ce jour-là : on réessaie à la séance suivante
                     continue
-                o = float(df.Open.loc[d])
-                ratio = (obj - o) / (o - stop) if o > stop else -1
-                candidats.append((ratio, code, dsig, stop, obj, o))
+                o, h, l = float(df.Open.loc[d]), float(df.High.loc[d]), float(df.Low.loc[d])
+                if confirmation:
+                    # achat seulement si le cours dépasse le plus haut du doji, dans les `confirmation` séances qui suivent
+                    if o >= hi:
+                        px = o
+                    elif l > stop and h >= hi:
+                        px = hi
+                    else:
+                        if l <= stop:
+                            annules.append((code, d, "stop touché avant la confirmation"))
+                        elif nb + 1 < confirmation:
+                            reste.append((code, dsig, stop, obj, hi, nb + 1))
+                        else:
+                            annules.append((code, d, "pas de confirmation"))
+                        continue
+                else:
+                    px = o
+                ratio = (obj - px) / (px - stop) if px > stop else -1
+                candidats.append((ratio, code, dsig, stop, obj, px))
             attente = reste
+            for code, dd_, raison in annules:
+                ignores.append({"c": code, "d": dd_.strftime("%Y-%m-%d"), "raison": raison})
             for ratio, code, dsig, stop, obj, o in sorted(candidats, key=lambda x: -x[0]):
                 raison = None
                 if code in pos:
@@ -2255,9 +2303,11 @@ def simuler(donnees, analyses, taux, demo=False, debut=None):
                     raison = "ouverture sous le stop"
                 elif o >= obj:
                     raison = "ouverture au-dessus de l'objectif"
+                elif stop_min and (o - stop) / o < stop_min:
+                    raison = "stop trop proche"
                 else:
                     f = fx(code, d)
-                    cible = part_capital(ratio) * equite_veille / (o / f)                     # taille selon la qualité du signal
+                    cible = (taille_fixe or part_capital(ratio)) * equite_veille / (o / f)       # taille selon la qualité du signal
                     plafond = PERTE_MAX_SIM * equite_veille / ((o - stop) / f)                # perte au stop limitée
                     dispo = cash / (1 + FRAIS_SIM) / (o / f)
                     qty = int(min(cible, plafond, dispo))
@@ -2311,7 +2361,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None):
         # 3) nouveaux signaux de cette séance : achat à l'ouverture de la suivante
         for code, sigs in signaux.items():
             if d in sigs and d in donnees[code].index:
-                attente.append((code, d, sigs[d][0], sigs[d][1]))
+                attente.append((code, d, sigs[d][0], sigs[d][1], sigs[d][2], 0))
     sortie["equity"] = equity
     sortie["trades"] = trades
     sortie["ignores"] = ignores[-80:]
@@ -2331,6 +2381,41 @@ def simuler(donnees, analyses, taux, demo=False, debut=None):
         sortie["mois"][m] = {"debut": round(deb, 2), "fin": fin, "ret": round((fin / deb - 1) * 100, 3)}
         base = fin
     return sortie
+
+
+VARIANTES_SIM = [
+    ("actuelle", "Règles actuelles", "Achat à l'ouverture qui suit le doji, taille selon le rapport gain/risque.", {}),
+    ("stop2", "Sans stop trop proche", "Comme les règles actuelles, mais on n'achète pas si le stop est à moins de 2 % du prix d'achat.", {"stop_min": 0.02}),
+    ("taille", "Taille égale", "Chaque position pèse 15 % du capital, quel que soit le rapport gain/risque.", {"taille_fixe": 0.15}),
+    ("confirm", "Achat sur confirmation", "On n'achète que si le cours dépasse le plus haut du doji dans les 3 séances qui suivent.", {"confirmation": 3}),
+    ("stop2taille", "Stop ≥ 2 % + taille égale", "Les deux premières idées ensemble.", {"stop_min": 0.02, "taille_fixe": 0.15}),
+]
+
+
+def resume_variante(sortie, cle, libelle, desc):
+    eq = sortie["equity"]
+    vals = [v for _, v in eq]
+    tr = sortie["trades"]
+    g = [t["pct"] for t in tr if t["pct"] > 0]
+    p = [t["pct"] for t in tr if t["pct"] <= 0]
+    pic, dd = CAPITAL_SIM, 0.0
+    for v in vals:
+        pic = max(pic, v)
+        dd = min(dd, (v / pic - 1) * 100)
+    return {"id": cle, "nom": libelle, "desc": desc, "ret": round((vals[-1] / CAPITAL_SIM - 1) * 100, 2) if vals else 0.0,
+            "n": len(tr), "gagnants": len(g), "gain": round(sum(g) / len(g), 2) if g else None,
+            "perte": round(sum(p) / len(p), 2) if p else None, "dd": round(dd, 2), "ouvertes": len(sortie["ouvertes"]),
+            "courbe": [[d, round(v / CAPITAL_SIM * 100 - 100, 2)] for d, v in eq]}
+
+
+def comparer_variantes(donnees, analyses, taux, demo, debut):
+    out = []
+    for cle, lib, desc, opts in VARIANTES_SIM:
+        s = simuler(donnees, analyses, taux, demo, debut, opts)
+        if not s["demarre"]:
+            return None
+        out.append(resume_variante(s, cle, lib, desc))
+    return out
 def _num(v, d=4):
     v = float(v)
     return round(v, d) if np.isfinite(v) else None
@@ -2439,6 +2524,16 @@ def indices_mensuels(demo):
     return sortie
 
 
+def variantes(donnees, analyses, taux, demo):
+    try:
+        deb_e = ESSAI_DEMO if demo else ESSAI_DEBUT
+        deb_o = DEBUT_DEMO if demo else None
+        return {"essai": comparer_variantes(donnees, analyses, taux, demo, deb_e), "officiel": comparer_variantes(donnees, analyses, taux, demo, deb_o)}
+    except Exception as e:
+        DIAG["variantes_erreur"] = f"{type(e).__name__}: {e}"[:160]
+        return None
+
+
 def simulation(donnees, analyses, taux, demo, essai=False):
     try:
         debut = (ESSAI_DEMO if essai else DEBUT_DEMO) if demo else (ESSAI_DEBUT if essai else None)
@@ -2502,7 +2597,7 @@ def construire_donnees(donnees, zones, demo, taux=None):
     DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
     return {"evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
-            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
+            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "variantes": variantes(donnees, analyses, taux, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
@@ -2542,6 +2637,8 @@ def main():
         print("VERIFICATION : essai sur le passé en erreur : " + DIAG["essai_erreur"])
     elif "essai_trades" in DIAG:
         print(f"VERIFICATION : essai sur le passé depuis {ESSAI_DEBUT} : {DIAG['essai_trades']} trade(s) clos, {DIAG['essai_ouvertes']} position(s) ouverte(s)")
+    if "variantes_erreur" in DIAG:
+        print("VERIFICATION : comparaison des variantes en erreur : " + DIAG["variantes_erreur"])
     print(f"VERIFICATION : date du serveur (UTC) {dt.datetime.now(dt.timezone.utc):%d/%m/%Y %H:%M}")
     if "retard_avant" in DIAG:
         print(f"VERIFICATION : rattrapage des bougies en retard : {DIAG['retard_avant']} avant, "
