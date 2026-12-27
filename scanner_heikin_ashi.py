@@ -1819,7 +1819,7 @@ function detailRes(q){
   return m.slice(0,3).map(function(c){
     var u=c.slice(-3)===".PA"?" €":" $";
     var rows=G[c].map(function(l){
-      var d=l[0],sp=l[1],t6=l[2],m2=l[3],vA=l[4],bA=l[5],vB=l[6],bB=l[7],ne=l[8],m200=l[9],cC=l[10],rC=l[11],cP=l[12],rP=l[13],base=l[14],ec=l[15],js=l[16],pj=l[17],mh=l[18];
+      var d=l[0],sp=l[1],t6=l[2],m2=l[3],vA=l[4],bA=l[5],vB=l[6],bB=l[7],ne=l[8],m200=l[9],cC=l[10],rC=l[11],cP=l[12],rP=l[13],base=l[14],ec=l[15],js=l[16],pj=l[17],mh=l[18],s200=l[19];
       var det='<br><small>Bougie hebdo (Heikin Ashi) : semaine en cours, corps '+(cC==null?"—":cC+" %")+', '+rC+' semaine(s) rouge(s) avant ; semaine précédente, corps '+(cP==null?"—":cP+" %")+', '+rP+' semaine(s) rouge(s) avant.</small>';
       var fin=function(id,raison){
         if(!raison&&sp<2)raison="Écarté probablement : stop à "+nf(sp,1)+" % du cours, minimum 2 %";
@@ -1839,12 +1839,13 @@ function detailRes(q){
         cel='<td colspan="3"><small>Pas un signal de la méthode : '+esc(why)+'</small></td>';
       }
       var tc=fin("fin_baisse_c",!m200?"Écarté : la MM200 n\'est pas haussière":!vB?"Écarté : pas de doji hebdomadaire":!bB?"Écarté : doji hebdo, mais moins de 2 semaines rouges avant":"");
-      return '<tr><td><b>'+fd(d)+'</b><br><small>stop à '+nf(sp,1)+' % sous le cours</small></td>'+cel+'<td>'+tc+'</td></tr>'}).join("");
-    return '<div class="carte stat" style="margin-top:12px"><h3>'+esc(NOM(c))+' <span class="tick">'+esc(TICK(c))+'</span></h3><div class="tw"><table><tr><th>Doji journalier</th><th>Règles officielles</th><th>Test A (doji hebdo ≤ 10 %)</th><th>Test B (doji hebdo ≤ 20 %)</th><th>Test C (MM200 haussière, sans repli sous la MM50)</th></tr>'+rows+'</table></div></div>'}).join("")+(m.length>3?'<p class="aide">Précise ta recherche : '+m.length+' actions correspondent.</p>':"");
+      var te=fin("fin_baisse_e",!m200?"Écarté : la MM200 n\'est pas haussière":!s200?"Écarté : le cours est sous la MM200":!vB?"Écarté : pas de doji hebdomadaire":!bB?"Écarté : doji hebdo, mais moins de 2 semaines rouges avant":"");
+      return '<tr><td><b>'+fd(d)+'</b><br><small>stop à '+nf(sp,1)+' % sous le cours</small></td>'+cel+'<td>'+tc+'</td><td>'+te+'</td></tr>'}).join("");
+    return '<div class="carte stat" style="margin-top:12px"><h3>'+esc(NOM(c))+' <span class="tick">'+esc(TICK(c))+'</span></h3><div class="tw"><table><tr><th>Doji journalier</th><th>Règles officielles</th><th>Test A (doji hebdo ≤ 10 %)</th><th>Test B (doji hebdo ≤ 20 %)</th><th>Test C (MM200 haussière, sans repli sous la MM50)</th><th>Test E (cours au-dessus de la MM200 haussière)</th></tr>'+rows+'</table></div></div>'}).join("")+(m.length>3?'<p class="aide">Précise ta recherche : '+m.length+' actions correspondent.</p>':"");
 }
 function blocDetail(){
   var G=D.diag;if(!G)return "";
-  var h='<section><h2>Détail du test pour une action</h2><p class="aide" style="margin:0 0 10px">Tape un ticker ou un nom (par exemple MAS ou Masco). Pour chaque doji journalier de la période, tu vois si c\'est un signal de la méthode (sinon, pourquoi non), quel filtre l\'a écarté, ou s\'il a été acheté, dans les règles officielles et dans les trois tests. Le stop trop proche est estimé sur le cours du signal ; le simulateur le vérifie sur le prix d\'achat réel.</p>'+
+  var h='<section><h2>Détail du test pour une action</h2><p class="aide" style="margin:0 0 10px">Tape un ticker ou un nom (par exemple MAS ou Masco). Pour chaque doji journalier de la période, tu vois si c\'est un signal de la méthode (sinon, pourquoi non), quel filtre l\'a écarté, ou s\'il a été acheté, dans les règles officielles et dans les tests. Le stop trop proche est estimé sur le cours du signal ; le simulateur le vérifie sur le prix d\'achat réel.</p>'+
     '<input class="recherche" id="dq" type="search" list="dl-diag" placeholder="Ticker ou nom d\'une action" value="'+esc(S.dq||"")+'" aria-label="Action à examiner" autocomplete="off"><datalist id="dl-diag">'+Object.keys(G).sort().map(function(c){return '<option value="'+esc(TICK(c))+'">'+esc(NOM(c))+'</option>'}).join("")+'</datalist><div id="diag-res">'+detailRes(S.dq||"")+'</div></section>';
   AFTER.push(function(){var i=$("#dq");if(i)i.addEventListener("input",function(){S.dq=i.value;$("#diag-res").innerHTML=detailRes(S.dq)})});
   return h;
@@ -2382,6 +2383,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     mens_n = int(opts.get("tendance_mensuelle") or 0)
     fb_n = int(opts.get("fin_baisse_hebdo") or 0)
     mm200 = bool(opts.get("mm200_haussiere"))
+    sur_mm200 = bool(opts.get("au_dessus_mm200"))
     sans_repli = bool(opts.get("sans_repli"))
     fb_seuil = float(opts.get("hebdo_seuil") or SEUIL_DOJI)
     entonnoir = {"signaux": 0, "mensuel": 0, "doji_hebdo": 0, "baisses": 0, "tendance": "MM200" if mm200 else "mensuelle"}
@@ -2438,6 +2440,8 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
             if mens is not None and not _mensuel_haussier(mens, i, mens_n):
                 continue
             if mm200 and not bool(m200_ok.iloc[i]):
+                continue
+            if sur_mm200 and not (float(df.Close.iloc[i]) > float(m200.iloc[i])):
                 continue
             entonnoir["mensuel"] += 1
             if fb_n:
@@ -2608,6 +2612,9 @@ VARIANTES_SIM = [
     ("fin_baisse_c", "Test C : MM200 haussière, sans règle de repli sous la MM50",
      "Comme le test B (doji hebdomadaire ≤ 20 % après au moins 2 semaines rouges, doji journalier), mais les « 2 derniers mois verts » sont remplacés par une MM200 haussière (plus haute qu'il y a 20 séances), et le doji journalier n'a plus besoin d'être sous la MM50 : plus de repli, plus de limite de 15 séances, plus de tendance exigée avant le repli.",
      dict(REGLES_OFFICIELLES, tendance_longue=False, mm200_haussiere=True, fin_baisse_hebdo=2, hebdo_seuil=0.20, sans_repli=True)),
+    ("fin_baisse_e", "Test E : tendance de fond (cours au-dessus d'une MM200 haussière) + fin de baisse hebdomadaire + doji journalier",
+     "Version cohérente de tes idées : l'action est en tendance de fond haussière (cours au-dessus de sa MM200, et MM200 plus haute qu'il y a 20 séances), une bougie hebdomadaire doji (≤ 20 %) termine au moins 2 semaines rouges, et un doji journalier confirme. Aucune règle de position par rapport à la MM50. Même gestion que les autres : stop ≥ 2 %, taille 15 %, sortie sur doji rouge.",
+     dict(REGLES_OFFICIELLES, tendance_longue=False, mm200_haussiere=True, au_dessus_mm200=True, fin_baisse_hebdo=2, hebdo_seuil=0.20, sans_repli=True)),
 ]
 
 
@@ -2819,7 +2826,7 @@ def diagnostic_essai(donnees, analyses, demo):
                     mh = int(bool(a.mm50.iloc[av] > a.mm50.iloc[av - n_tend])) if av - n_tend >= 0 else 0
                 lignes.append([a.index[i].strftime("%Y-%m-%d"), round((cl_ - n["stop"]) / cl_ * 100, 2), int(bool(t6.iloc[i])),
                                int(_mensuel_haussier(mo, i, 2)), int(vua), int(bsa), int(vub), int(bsb), ne, int(bool(m200_ok.iloc[i]))]
-                              + list(_hebdo_corps(df, hb, i)) + [int(base), ecart, j, pj, mh])
+                              + list(_hebdo_corps(df, hb, i)) + [int(base), ecart, j, pj, mh, int(bool(cl_ > float(m200.iloc[i])) if m200.iloc[i] == m200.iloc[i] else 0)])
             sortie[code] = lignes
         return sortie
     except Exception as e:
