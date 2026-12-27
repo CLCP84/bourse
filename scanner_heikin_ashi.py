@@ -1808,6 +1808,37 @@ function blocVariantes(Sm){
     V.map(function(v,k){return '<tr'+(v.officielle?' class="off"':'')+'><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:7px"></i><b>'+esc(v.nom)+'</b><br><small>'+esc(v.desc)+'</small>'+(v.entonnoir?'<br><small class="ent">Signaux du doji journalier : <b>'+v.entonnoir.signaux+'</b> → '+v.entonnoir.mensuel+' après la tendance mensuelle'+(v.entonnoir.doji_hebdo||v.entonnoir.baisses?' → '+v.entonnoir.doji_hebdo+' avec un doji hebdo → '+v.entonnoir.baisses+' après les semaines rouges':'')+' → <b>'+(v.n+v.ouvertes)+'</b> trade(s)</small>':'')+'</td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'}).join("")+'</table></div></div></section>';
   return h;
 }
+function detailRes(q){
+  var G=D.diag||{},V=(D.variantes&&D.variantes.essai)||[],t=String(q||"").trim().toLowerCase();
+  if(!t)return '<p class="aide" style="margin:10px 0 0">Choisis une action dans la liste ou tape son ticker.</p>';
+  var codes=Object.keys(G),ex=codes.filter(function(c){return TICK(c).toLowerCase()===t||c.toLowerCase()===t}),
+      m=ex.length?ex:codes.filter(function(c){return TICK(c).toLowerCase().indexOf(t)===0||NOM(c).toLowerCase().indexOf(t)===0});
+  if(!m.length)m=codes.filter(function(c){return NOM(c).toLowerCase().indexOf(t)>=0});
+  if(!m.length){var connu=Object.keys(D.noms||{}).filter(function(c){return TICK(c).toLowerCase()===t||NOM(c).toLowerCase().indexOf(t)===0});
+    return '<p class="aide" style="margin:10px 0 0">'+(connu.length?'<b>'+esc(NOM(connu[0]))+'</b> n\'a eu aucun signal doji journalier pendant la période d\'essai : elle n\'entre dans aucun des trois scénarios.':'Aucune action trouvée pour « '+esc(q)+' ».')+'</p>'}
+  var pris=function(id,c,ne){var v=V.filter(function(x){return x.id===id})[0];if(!v||!v.pris)return null;return v.pris.filter(function(p){return p[0]===c&&p[1]===ne})[0]||null};
+  return m.slice(0,3).map(function(c){
+    var u=c.slice(-3)===".PA"?" €":" $";
+    var rows=G[c].map(function(l){
+      var d=l[0],sp=l[1],t6=l[2],m2=l[3],vA=l[4],bA=l[5],vB=l[6],bB=l[7],ne=l[8];
+      var fin=function(id,raison){
+        if(!raison&&sp<2)raison="Écarté probablement : stop à "+nf(sp,1)+" % du cours, minimum 2 %";
+        if(raison)return '<span class="perte">✗</span> '+esc(raison);
+        var p=pris(id,c,ne);
+        return p?'<span class="gain">✓</span> <b>Acheté le '+fd(p[1])+' à '+nf(p[2],2)+u+'</b>':'<span class="gain">✓</span> Passe les filtres, mais non acheté (argent disponible, action déjà détenue ou ouverture hors niveaux)'};
+      var off=fin("sortie_6m",!t6?"Écarté : pas de tendance haussière sur 6 mois":"");
+      var ta=fin("fin_baisse_a",!m2?"Écarté : les 2 derniers mois ne sont pas verts":!vA?"Écarté : pas de doji hebdomadaire":!bA?"Écarté : doji hebdo, mais moins de 2 semaines rouges avant":"");
+      var tb=fin("fin_baisse_b",!m2?"Écarté : les 2 derniers mois ne sont pas verts":!vB?"Écarté : pas de doji hebdomadaire":!bB?"Écarté : doji hebdo, mais moins de 2 semaines rouges avant":"");
+      return '<tr><td><b>'+fd(d)+'</b><br><small>stop à '+nf(sp,1)+' % sous le cours</small></td><td>'+off+'</td><td>'+ta+'</td><td>'+tb+'</td></tr>'}).join("");
+    return '<div class="carte stat" style="margin-top:12px"><h3>'+esc(NOM(c))+' <span class="tick">'+esc(TICK(c))+'</span></h3><div class="tw"><table><tr><th>Signal doji journalier</th><th>Règles officielles</th><th>Test A (doji hebdo ≤ 10 %)</th><th>Test B (doji hebdo ≤ 20 %)</th></tr>'+rows+'</table></div></div>'}).join("")+(m.length>3?'<p class="aide">Précise ta recherche : '+m.length+' actions correspondent.</p>':"");
+}
+function blocDetail(){
+  var G=D.diag;if(!G)return "";
+  var h='<section><h2>Détail du test pour une action</h2><p class="aide" style="margin:0 0 10px">Tape un ticker ou un nom (par exemple MAS ou Masco). Pour chaque signal doji journalier de la période, tu vois quel filtre a écarté l\'action, ou si elle a été achetée, dans les règles officielles et dans les deux tests. Le stop trop proche est estimé sur le cours du signal ; le simulateur le vérifie sur le prix d\'achat réel.</p>'+
+    '<input class="recherche" id="dq" type="search" list="dl-diag" placeholder="Ticker ou nom d\'une action" value="'+esc(S.dq||"")+'" aria-label="Action à examiner" autocomplete="off"><datalist id="dl-diag">'+Object.keys(G).sort().map(function(c){return '<option value="'+esc(TICK(c))+'">'+esc(NOM(c))+'</option>'}).join("")+'</datalist><div id="diag-res">'+detailRes(S.dq||"")+'</div></section>';
+  AFTER.push(function(){var i=$("#dq");if(i)i.addEventListener("input",function(){S.dq=i.value;$("#diag-res").innerHTML=detailRes(S.dq)})});
+  return h;
+}
 function chartSim(c){
   var Sm=SIM(),cap=Sm.params.capital,id="g"+(++gid),W=chartW(),H=220,L=50,R=14,T=14,B=30;
   var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+(ESS()?Math.max(100*864e5,(new Date(Sm.derniere+"T00:00:00Z").getTime()-t0)*1.08):365*864e5);
@@ -1871,7 +1902,7 @@ function vueSimulateur(){
   if(vs+vt)h+='<p class="aide" style="margin:0 0 10px">Mois gagnés depuis le début : simulateur '+vs+', toi '+vt+'.</p>';
   h+=(nClos<20?'<p class="aide" style="margin:0 0 10px">Avec '+nClos+' trade'+(nClos>1?"s":"")+' clos, le hasard pèse encore beaucoup : un mois ne prouve rien. Attends au moins 3 à 6 mois, et une vingtaine de trades, avant de changer ta façon de faire.</p>':"");
   h+=mois.map(function(m){return carteMois(m,c)}).join("")+'</section>';
-  h+=analyseSim(Sm)+blocVariantes(Sm);
+  h+=analyseSim(Sm)+blocVariantes(Sm)+(E?blocDetail():'');
   var o=Sm.ouvertes;
   h+='<section><h2>Positions ouvertes du simulateur <span class="n">'+o.length+'</span></h2>';
   h+=o.length?'<div class="tw"><table><tr><th>Action</th><th>Achat</th><th>Taille</th><th>Stop</th><th>Objectif</th><th>Cours</th><th>Résultat</th><th>Durée</th></tr>'+o.map(function(x){return '<tr><td>'+esc(NOM(x.c))+' <span class="tick">'+esc(TICK(x.c))+'</span></td><td>'+fd(x.de)+"<br>"+pxSim(x.c,x.pe,x.fe)+'</td><td>'+nf(x.tp,0)+' %'+(K?'<br><small>≈ '+eur(x.tp/100*K,0)+'</small>':'')+'<br><small>gain/risque '+nf(x.r,1)+'</small></td><td>'+nf(x.stop)+" "+dev(x.c)+'</td><td>'+nf(x.obj)+" "+dev(x.c)+'</td><td>'+nf(x.now)+" "+dev(x.c)+'</td><td class="'+cl(x.pct)+'"><b>'+pc(x.pct,1)+'</b></td><td>'+x.j+' séance'+(x.j>1?"s":"")+'</td></tr>'}).join("")+'</table></div>':'<div class="vide">Aucune position ouverte.</div>';
@@ -2516,17 +2547,6 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
 
 
 VARIANTES_SIM = [
-    ("actuelle", "Anciennes règles (témoin)", "Achat à l'ouverture qui suit le doji, taille selon le rapport gain/risque, vente à l'objectif MM50 ou au stop.", {}),
-    ("stop2", "Sans stop trop proche", "Comme les règles actuelles, mais on n'achète pas si le stop est à moins de 2 % du prix d'achat.", {"stop_min": 0.02}),
-    ("taille", "Taille égale", "Chaque position pèse 15 % du capital, quel que soit le rapport gain/risque.", {"taille_fixe": 0.15}),
-    ("confirm", "Achat sur confirmation", "On n'achète que si le cours dépasse le plus haut du doji dans les 3 séances qui suivent.", {"confirmation": 3}),
-    ("stop2taille", "Stop ≥ 2 % + taille égale", "Les deux premières idées ensemble.", {"stop_min": 0.02, "taille_fixe": 0.15}),
-    ("sortie", "Stop ≥ 2 % + taille égale, sortie sur doji rouge",
-     "L'objectif (MM50) ne vend plus : on garde tant que les bougies tiennent, et on vend à l'ouverture qui suit un doji rouge puis une bougie rouge. Le stop reste actif. Durée maximale portée à 60 séances.",
-     {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "toujours", "duree_max": 60}),
-    ("sortie_obj", "Idem, signal de vente seulement après la MM50",
-     "Comme la précédente, mais le signal de vente ne compte qu'une fois la MM50 atteinte ; avant, seul le stop protège.",
-     {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "apres_objectif", "duree_max": 60}),
     ("sortie_6m", "Règles officielles 2027 : sortie sur doji rouge + tendance sur 6 mois",
      "Stop ≥ 2 %, taille égale, on n'achète que si l'action est en tendance haussière depuis 6 mois (MM50 plus haute qu'il y a 6 mois, cours au-dessus de la MM50 au moins 70 % des séances), on vend sur doji rouge puis bougie rouge.",
      REGLES_OFFICIELLES),
@@ -2556,7 +2576,8 @@ def resume_variante(sortie, cle, libelle, desc):
     return {"id": cle, "nom": libelle, "desc": desc, "ouv": round(ouv, 2), "sans3": round(ret - top3, 2), "ret": ret,
             "n": len(tr), "gagnants": len(g), "gain": round(sum(g) / len(g), 2) if g else None,
             "perte": round(sum(p) / len(p), 2) if p else None, "dd": round(dd, 2), "ouvertes": len(sortie["ouvertes"]),
-            "courbe": [[d, round(v / CAPITAL_SIM * 100 - 100, 2)] for d, v in eq]}
+            "courbe": [[d, round(v / CAPITAL_SIM * 100 - 100, 2)] for d, v in eq],
+            "pris": [[t["c"], t["de"], t["pe"]] for t in tr] + [[o["c"], o["de"], o["pe"]] for o in sortie["ouvertes"]]}
 
 
 def comparer_variantes(donnees, analyses, taux, demo, debut):
@@ -2708,6 +2729,40 @@ DEBUT_DEMO = (dt.date.today() - dt.timedelta(days=200)).isoformat()
 ESSAI_DEMO = (dt.date.today() - dt.timedelta(days=100)).isoformat()      # en démonstration : démarre il y a 200 jours
 
 
+def diagnostic_essai(donnees, analyses, demo):
+    """Pour chaque action ayant eu un signal doji journalier pendant l'essai : la date, le stop, et ce que donne chaque filtre
+    (tendance 6 mois, 2 mois verts, doji hebdo à 10 % puis à 20 %, semaines rouges avant), pour comprendre pourquoi un trade est pris ou non."""
+    try:
+        debut = pd.Timestamp(ESSAI_DEMO if demo else ESSAI_DEBUT)
+        dates = sorted({d for df in donnees.values() for d in df.index})
+        avant = [d for d in dates if d < debut]
+        depart = avant[-1] if avant else dates[0]
+        sortie = {}
+        for code, a in analyses.items():
+            df = donnees[code]
+            sel = a.index[(a.signal.values) & (a.index >= depart)]
+            if not len(sel):
+                continue
+            part = (df.Close > a.mm50).astype(float).rolling(TENDANCE_LONGUE_SEANCES).mean()
+            t6 = (part >= TENDANCE_LONGUE_PART) & (a.mm50 > a.mm50.shift(TENDANCE_LONGUE_SEANCES))
+            hb, mo = _hebdo_prepare(df), _mensuel_prepare(df)
+            lignes = []
+            for d in sel:
+                i = df.index.get_loc(d)
+                cl_ = float(df.Close.iloc[i])
+                n = niveaux(cl_, float(df.Low.iloc[i]), float(a.mm50.iloc[i]))
+                vua, bsa = _hebdo_fin_baisse(df, hb, i, 2, SEUIL_DOJI)
+                vub, bsb = _hebdo_fin_baisse(df, hb, i, 2, 0.20)
+                ne = df.index[i + 1].strftime("%Y-%m-%d") if i + 1 < len(df) else ""
+                lignes.append([d.strftime("%Y-%m-%d"), round((cl_ - n["stop"]) / cl_ * 100, 2), int(bool(t6.iloc[i])),
+                               int(_mensuel_haussier(mo, i, 2)), int(vua), int(bsa), int(vub), int(bsb), ne])
+            sortie[code] = lignes
+        return sortie
+    except Exception as e:
+        DIAG["diag_erreur"] = f"{type(e).__name__}: {e}"[:160]
+        return None
+
+
 def construire_donnees(donnees, zones, demo, taux=None):
     """Toutes les données affichées par la page (le calcul reste ici, l'affichage se fait dans le navigateur)."""
     signaux, repli, cours, histo, analyses = [], [], {}, [], {}
@@ -2755,7 +2810,7 @@ def construire_donnees(donnees, zones, demo, taux=None):
     DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
     return {"evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
-            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "variantes": variantes(donnees, analyses, taux, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
+            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "variantes": variantes(donnees, analyses, taux, demo), "diag": diagnostic_essai(donnees, analyses, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
@@ -2797,6 +2852,8 @@ def main():
         print(f"VERIFICATION : essai sur le passé depuis {ESSAI_DEBUT} : {DIAG['essai_trades']} trade(s) clos, {DIAG['essai_ouvertes']} position(s) ouverte(s)")
     if "variantes_erreur" in DIAG:
         print("VERIFICATION : comparaison des variantes en erreur : " + DIAG["variantes_erreur"])
+    if "diag_erreur" in DIAG:
+        print("VERIFICATION : détail du test par action en erreur : " + DIAG["diag_erreur"])
     for ligne in DIAG.get("entonnoirs", []):
         print("VERIFICATION : filtre (essai) " + ligne)
     print(f"VERIFICATION : date du serveur (UTC) {dt.datetime.now(dt.timezone.utc):%d/%m/%Y %H:%M}")
