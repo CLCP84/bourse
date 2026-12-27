@@ -1781,7 +1781,7 @@ function analyseSim(Sm){
   return h+'</section>';
 }
 
-var COUL_VAR=["#8a94a6","#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d"];
+var COUL_VAR=["#8a94a6","#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#a16207"];
 function chartVar(V,Sm){
   var id="g"+(++gid),W=chartW(),H=240,L=50,R=14,T=14,B=30;
   var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+(ESS()?Math.max(100*864e5,(new Date(Sm.derniere+"T00:00:00Z").getTime()-t0)*1.08):365*864e5);
@@ -2227,6 +2227,32 @@ def taux_historique(demo=False, index=None):
         return None
 
 
+def _hebdo_prepare(df):
+    """Bougies Heikin Ashi hebdomadaires (semaines civiles) construites à partir des séances quotidiennes."""
+    wk = df.index.to_period("W").astype("int64")
+    g = df.groupby(wk)
+    ohlc = pd.DataFrame({"Open": g.Open.first(), "High": g.High.max(), "Low": g.Low.min(), "Close": g.Close.last()})
+    return {"wk": np.asarray(wk), "ha": heikin_ashi(ohlc), "idx": ohlc.index.values}
+
+
+def _hebdo_doji_rouge(df, h, i, n):
+    """Vrai si, à la séance i, la bougie HA de la semaine en cours (construite avec les séances connues jusqu'à i, sans regarder
+    la suite) est un doji rouge, après au moins n bougies hebdomadaires rouges consécutives."""
+    w = h["wk"][i]
+    k = int(np.searchsorted(h["idx"], w))              # nombre de semaines terminées avant celle de la séance i
+    if k < n:
+        return False
+    ha = h["ha"].iloc[:k]
+    if not bool((ha.c.iloc[-n:] < ha.o.iloc[-n:]).all()):
+        return False
+    s0 = int(np.searchsorted(h["wk"], w))
+    O, H_, L_, C = float(df.Open.iloc[s0]), float(df.High.iloc[s0:i + 1].max()), float(df.Low.iloc[s0:i + 1].min()), float(df.Close.iloc[i])
+    c = (O + H_ + L_ + C) / 4
+    o = (float(ha.o.iloc[-1]) + float(ha.c.iloc[-1])) / 2
+    amp = max(H_, o, c) - min(L_, o, c)
+    return amp > 0 and c < o and abs(c - o) <= SEUIL_DOJI * amp
+
+
 def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     """Rejoue la méthode depuis `debut`. Règles : achat à l'ouverture de la séance qui suit le signal ; stop et objectif
     de l'alerte ; si le stop et l'objectif sont touchés le même jour, le stop est supposé touché en premier ; un gap
@@ -2236,6 +2262,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     stop_min, taille_fixe, confirmation = opts.get("stop_min"), opts.get("taille_fixe"), int(opts.get("confirmation") or 0)
     sortie_sig, duree_max = opts.get("sortie_signal"), int(opts.get("duree_max") or DUREE_MAX_SIM)
     tend_longue = bool(opts.get("tendance_longue"))
+    hebdo_n = int(opts.get("doji_hebdo") or 0)
     debut = pd.Timestamp(debut or DEBUT_SIM)
     dates = sorted({d for df in donnees.values() for d in df.index})
     params = dict(PARAMS_SIM, duree=duree_max, stop_min=stop_min or 0, taille_fixe=taille_fixe or 0, sortie_signal=sortie_sig or "",
@@ -2272,9 +2299,12 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
             part = (df.Close > a.mm50).astype(float).rolling(TENDANCE_LONGUE_SEANCES).mean()
             haute = a.mm50 > a.mm50.shift(TENDANCE_LONGUE_SEANCES)
             tendance_ok = (part >= TENDANCE_LONGUE_PART) & haute
+        hebdo = _hebdo_prepare(df) if (hebdo_n and len(sel)) else None
         for d in sel:
             i = df.index.get_loc(d)
             if tend_longue and not bool(tendance_ok.iloc[i]):
+                continue
+            if hebdo is not None and not _hebdo_doji_rouge(df, hebdo, i, hebdo_n):
                 continue
             n = niveaux(float(df.Close.iloc[i]), float(df.Low.iloc[i]), float(a.mm50.iloc[i]))
             signaux.setdefault(code, {})[d] = (n["stop"], n["objectif"], float(df.High.iloc[i]))
@@ -2438,6 +2468,9 @@ VARIANTES_SIM = [
     ("sortie_6m", "Règles officielles 2027 : sortie sur doji rouge + tendance sur 6 mois",
      "Stop ≥ 2 %, taille égale, on n'achète que si l'action est en tendance haussière depuis 6 mois (MM50 plus haute qu'il y a 6 mois, cours au-dessus de la MM50 au moins 70 % des séances), on vend sur doji rouge puis bougie rouge.",
      REGLES_OFFICIELLES),
+    ("sortie_6m_hebdo", "Règles officielles + doji rouge hebdomadaire après 3 baisses",
+     "Comme les règles officielles, mais on n'achète que si, le jour du signal, la bougie Heikin Ashi de la semaine en cours est un doji rouge, précédé d'au moins 3 bougies hebdomadaires rouges consécutives.",
+     dict(REGLES_OFFICIELLES, doji_hebdo=3)),
 ]
 
 
