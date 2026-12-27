@@ -1781,7 +1781,7 @@ function analyseSim(Sm){
   return h+'</section>';
 }
 
-var COUL_VAR=["#8a94a6","#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#a16207"];
+var COUL_VAR=["#8a94a6","#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#a16207","#0f766e"];
 function chartVar(V,Sm){
   var id="g"+(++gid),W=chartW(),H=240,L=50,R=14,T=14,B=30;
   var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+(ESS()?Math.max(100*864e5,(new Date(Sm.derniere+"T00:00:00Z").getTime()-t0)*1.08):365*864e5);
@@ -2227,6 +2227,23 @@ def taux_historique(demo=False, index=None):
         return None
 
 
+def _mensuel_prepare(df):
+    """Bougies Heikin Ashi mensuelles (mois civils) construites à partir des séances quotidiennes."""
+    mo = df.index.to_period("M").astype("int64")
+    g = df.groupby(mo)
+    ohlc = pd.DataFrame({"Open": g.Open.first(), "High": g.High.max(), "Low": g.Low.min(), "Close": g.Close.last()})
+    return {"mo": np.asarray(mo), "ha": heikin_ashi(ohlc), "idx": ohlc.index.values}
+
+
+def _mensuel_haussier(m, i, n):
+    """Vrai si les n derniers mois terminés avant la séance i ont une bougie Heikin Ashi mensuelle verte (tendance haussière mensuelle)."""
+    k = int(np.searchsorted(m["idx"], m["mo"][i]))
+    if k < n:
+        return False
+    ha = m["ha"].iloc[:k]
+    return bool((ha.c.iloc[-n:] > ha.o.iloc[-n:]).all())
+
+
 def _hebdo_prepare(df):
     """Bougies Heikin Ashi hebdomadaires (semaines civiles) construites à partir des séances quotidiennes."""
     wk = df.index.to_period("W").astype("int64")
@@ -2263,6 +2280,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     sortie_sig, duree_max = opts.get("sortie_signal"), int(opts.get("duree_max") or DUREE_MAX_SIM)
     tend_longue = bool(opts.get("tendance_longue"))
     hebdo_n = int(opts.get("doji_hebdo") or 0)
+    mens_n = int(opts.get("tendance_mensuelle") or 0)
     debut = pd.Timestamp(debut or DEBUT_SIM)
     dates = sorted({d for df in donnees.values() for d in df.index})
     params = dict(PARAMS_SIM, duree=duree_max, stop_min=stop_min or 0, taille_fixe=taille_fixe or 0, sortie_signal=sortie_sig or "",
@@ -2300,9 +2318,12 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
             haute = a.mm50 > a.mm50.shift(TENDANCE_LONGUE_SEANCES)
             tendance_ok = (part >= TENDANCE_LONGUE_PART) & haute
         hebdo = _hebdo_prepare(df) if (hebdo_n and len(sel)) else None
+        mens = _mensuel_prepare(df) if (mens_n and len(sel)) else None
         for d in sel:
             i = df.index.get_loc(d)
             if tend_longue and not bool(tendance_ok.iloc[i]):
+                continue
+            if mens is not None and not _mensuel_haussier(mens, i, mens_n):
                 continue
             if hebdo is not None and not _hebdo_doji_rouge(df, hebdo, i, hebdo_n):
                 continue
@@ -2468,9 +2489,12 @@ VARIANTES_SIM = [
     ("sortie_6m", "Règles officielles 2027 : sortie sur doji rouge + tendance sur 6 mois",
      "Stop ≥ 2 %, taille égale, on n'achète que si l'action est en tendance haussière depuis 6 mois (MM50 plus haute qu'il y a 6 mois, cours au-dessus de la MM50 au moins 70 % des séances), on vend sur doji rouge puis bougie rouge.",
      REGLES_OFFICIELLES),
-    ("sortie_6m_hebdo", "Règles officielles + doji rouge hebdomadaire après 3 baisses",
-     "Comme les règles officielles, mais on n'achète que si, le jour du signal, la bougie Heikin Ashi de la semaine en cours est un doji rouge, précédé d'au moins 3 bougies hebdomadaires rouges consécutives.",
-     dict(REGLES_OFFICIELLES, doji_hebdo=3)),
+    ("mens_hebdo3", "Règles officielles, tendance mensuelle + doji rouge hebdomadaire après 3 baisses",
+     "Comme les règles officielles, mais sans le filtre des 6 mois : on n'achète que si les 3 derniers mois sont verts (bougies Heikin Ashi mensuelles) et si, le jour du signal, la bougie hebdomadaire de la semaine en cours est un doji rouge précédé d'au moins 3 semaines rouges consécutives.",
+     dict(REGLES_OFFICIELLES, tendance_longue=False, tendance_mensuelle=3, doji_hebdo=3)),
+    ("mens_hebdo2", "Idem, après 2 baisses hebdomadaires seulement",
+     "Même scénario, mais le doji rouge hebdomadaire doit suivre au moins 2 semaines rouges consécutives (au lieu de 3), pour avoir assez de trades à comparer.",
+     dict(REGLES_OFFICIELLES, tendance_longue=False, tendance_mensuelle=3, doji_hebdo=2)),
 ]
 
 
