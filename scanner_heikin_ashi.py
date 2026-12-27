@@ -1805,7 +1805,7 @@ function blocVariantes(Sm){
   var h='<section><h2>Comparer des variantes de règles</h2><p class="aide" style="margin:0 0 10px">Les mêmes signaux, rejoués avec d\'autres règles. La ligne <b>Règles officielles 2027</b> est celle du simulateur ci-dessus ; les autres sont des témoins et ne changent rien. « Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise. Si une variante va mieux, ce n\'est pas une preuve : on peut toujours trouver une règle qui améliore le passé. Les règles officielles sont figées pour 2027 : seul le résultat réel de l\'année compte.</p><div class="carte stat">'+chartVar(V,Sm)+
     '<div class="legende-o">'+V.map(function(v,k){return '<span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:6px;vertical-align:middle"></i>'+esc(v.nom)+'</span>'}).join("")+'</div></div>';
   h+='<div class="carte stat"><div class="tw"><table><tr><th>Variante</th><th>Rendement</th><th>Sans les 3 meilleurs</th><th>Dont positions ouvertes</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
-    V.map(function(v,k){return '<tr'+(v.officielle?' class="off"':'')+'><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:7px"></i><b>'+esc(v.nom)+'</b><br><small>'+esc(v.desc)+'</small></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'}).join("")+'</table></div></div></section>';
+    V.map(function(v,k){return '<tr'+(v.officielle?' class="off"':'')+'><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:7px"></i><b>'+esc(v.nom)+'</b><br><small>'+esc(v.desc)+'</small>'+(v.entonnoir?'<br><small class="ent">Signaux du doji journalier : <b>'+v.entonnoir.signaux+'</b> → '+v.entonnoir.mensuel+' après la tendance mensuelle'+(v.entonnoir.doji_hebdo||v.entonnoir.baisses?' → '+v.entonnoir.doji_hebdo+' avec un doji hebdo → '+v.entonnoir.baisses+' après les semaines rouges':'')+' → <b>'+(v.n+v.ouvertes)+'</b> trade(s)</small>':'')+'</td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'}).join("")+'</table></div></div></section>';
   return h;
 }
 function chartSim(c){
@@ -2244,6 +2244,35 @@ def _mensuel_haussier(m, i, n):
     return bool((ha.c.iloc[-n:] > ha.o.iloc[-n:]).all())
 
 
+def _hebdo_fin_baisse(df, h, i, n, seuil):
+    """Fin de baisse hebdomadaire à la séance i : une bougie Heikin Ashi hebdomadaire doji (corps <= seuil de la bougie, de
+    n'importe quelle couleur) qui est soit la semaine en cours (construite avec les séances connues jusqu'à i), soit la
+    dernière semaine terminée, après au moins n bougies hebdomadaires rouges consécutives.
+    Renvoie (il y a un doji hebdo, et il suit n semaines rouges)."""
+    w = h["wk"][i]
+    k = int(np.searchsorted(h["idx"], w))              # semaines terminées avant celle de la séance i
+    ha = h["ha"].iloc[:k]
+    doji_vu, baisses = False, False
+    def rouges(fin):                                    # n semaines rouges juste avant l'indice `fin` (exclu)
+        return fin >= n and bool((ha.c.iloc[fin - n:fin] < ha.o.iloc[fin - n:fin]).all())
+    if k >= 1:                                          # dernière semaine terminée
+        a = ha.iloc[-1]
+        amp = float(a.h - a.l)
+        if amp > 0 and abs(float(a.c - a.o)) <= seuil * amp:
+            doji_vu = True
+            baisses = baisses or rouges(k - 1)
+    if k >= 1:                                          # semaine en cours
+        s0 = int(np.searchsorted(h["wk"], w))
+        O, H_, L_, C = float(df.Open.iloc[s0]), float(df.High.iloc[s0:i + 1].max()), float(df.Low.iloc[s0:i + 1].min()), float(df.Close.iloc[i])
+        c = (O + H_ + L_ + C) / 4
+        o = (float(ha.o.iloc[-1]) + float(ha.c.iloc[-1])) / 2
+        amp = max(H_, o, c) - min(L_, o, c)
+        if amp > 0 and abs(c - o) <= seuil * amp:
+            doji_vu = True
+            baisses = baisses or rouges(k)
+    return doji_vu, baisses
+
+
 def _hebdo_prepare(df):
     """Bougies Heikin Ashi hebdomadaires (semaines civiles) construites à partir des séances quotidiennes."""
     wk = df.index.to_period("W").astype("int64")
@@ -2281,12 +2310,15 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     tend_longue = bool(opts.get("tendance_longue"))
     hebdo_n = int(opts.get("doji_hebdo") or 0)
     mens_n = int(opts.get("tendance_mensuelle") or 0)
+    fb_n = int(opts.get("fin_baisse_hebdo") or 0)
+    fb_seuil = float(opts.get("hebdo_seuil") or SEUIL_DOJI)
+    entonnoir = {"signaux": 0, "mensuel": 0, "doji_hebdo": 0, "baisses": 0}
     debut = pd.Timestamp(debut or DEBUT_SIM)
     dates = sorted({d for df in donnees.values() for d in df.index})
     params = dict(PARAMS_SIM, duree=duree_max, stop_min=stop_min or 0, taille_fixe=taille_fixe or 0, sortie_signal=sortie_sig or "",
                   tendance=({"seances": TENDANCE_LONGUE_SEANCES, "part": TENDANCE_LONGUE_PART} if tend_longue else None), revue_trades=REVUE_TRADES_MIN)
     sortie = {"debut": debut.strftime("%Y-%m-%d"), "params": params, "equity": [], "trades": [], "ouvertes": [],
-              "ignores": [], "mois": {}, "derniere": None, "demarre": False}
+              "ignores": [], "mois": {}, "derniere": None, "demarre": False, "entonnoir": None}
     if not dates:
         return sortie
     sortie["derniere"] = dates[-1].strftime("%Y-%m-%d")
@@ -2309,6 +2341,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     # signaux (code -> {date: (stop, objectif)}) : seulement ceux utiles (à partir de la veille du départ)
     depart_signaux = avant[-1] if avant else apres[0]
     signaux = {}
+    sortie["entonnoir"] = entonnoir if (mens_n or fb_n or hebdo_n) else None
     for code, a in analyses.items():
         df = donnees[code]
         sel = a.index[(a.signal.values) & (a.index >= depart_signaux)]
@@ -2317,15 +2350,23 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
             part = (df.Close > a.mm50).astype(float).rolling(TENDANCE_LONGUE_SEANCES).mean()
             haute = a.mm50 > a.mm50.shift(TENDANCE_LONGUE_SEANCES)
             tendance_ok = (part >= TENDANCE_LONGUE_PART) & haute
-        hebdo = _hebdo_prepare(df) if (hebdo_n and len(sel)) else None
+        hebdo = _hebdo_prepare(df) if ((hebdo_n or fb_n) and len(sel)) else None
         mens = _mensuel_prepare(df) if (mens_n and len(sel)) else None
         for d in sel:
             i = df.index.get_loc(d)
             if tend_longue and not bool(tendance_ok.iloc[i]):
                 continue
+            entonnoir["signaux"] += 1
             if mens is not None and not _mensuel_haussier(mens, i, mens_n):
                 continue
-            if hebdo is not None and not _hebdo_doji_rouge(df, hebdo, i, hebdo_n):
+            entonnoir["mensuel"] += 1
+            if fb_n:
+                vu, bs = _hebdo_fin_baisse(df, hebdo, i, fb_n, fb_seuil)
+                entonnoir["doji_hebdo"] += int(vu)
+                if not (vu and bs):
+                    continue
+                entonnoir["baisses"] += 1
+            elif hebdo is not None and not _hebdo_doji_rouge(df, hebdo, i, hebdo_n):
                 continue
             n = niveaux(float(df.Close.iloc[i]), float(df.Low.iloc[i]), float(a.mm50.iloc[i]))
             signaux.setdefault(code, {})[d] = (n["stop"], n["objectif"], float(df.High.iloc[i]))
@@ -2489,12 +2530,12 @@ VARIANTES_SIM = [
     ("sortie_6m", "Règles officielles 2027 : sortie sur doji rouge + tendance sur 6 mois",
      "Stop ≥ 2 %, taille égale, on n'achète que si l'action est en tendance haussière depuis 6 mois (MM50 plus haute qu'il y a 6 mois, cours au-dessus de la MM50 au moins 70 % des séances), on vend sur doji rouge puis bougie rouge.",
      REGLES_OFFICIELLES),
-    ("mens_hebdo3", "Règles officielles, tendance mensuelle + doji rouge hebdomadaire après 3 baisses",
-     "Comme les règles officielles, mais sans le filtre des 6 mois : on n'achète que si les 3 derniers mois sont verts (bougies Heikin Ashi mensuelles) et si, le jour du signal, la bougie hebdomadaire de la semaine en cours est un doji rouge précédé d'au moins 3 semaines rouges consécutives.",
-     dict(REGLES_OFFICIELLES, tendance_longue=False, tendance_mensuelle=3, doji_hebdo=3)),
-    ("mens_hebdo2", "Idem, après 2 baisses hebdomadaires seulement",
-     "Même scénario, mais le doji rouge hebdomadaire doit suivre au moins 2 semaines rouges consécutives (au lieu de 3), pour avoir assez de trades à comparer.",
-     dict(REGLES_OFFICIELLES, tendance_longue=False, tendance_mensuelle=3, doji_hebdo=2)),
+    ("fin_baisse_a", "Test : achat en fin de baisse hebdomadaire",
+     "Comme les règles officielles, mais sans le filtre des 6 mois. On n'achète que si les 2 derniers mois sont verts (Heikin Ashi mensuel) ET qu'un doji hebdomadaire (corps ≤ 10 %) apparaît, cette semaine ou la semaine terminée, après au moins 2 semaines rouges consécutives, en plus du doji journalier.",
+     dict(REGLES_OFFICIELLES, tendance_longue=False, tendance_mensuelle=2, fin_baisse_hebdo=2)),
+    ("fin_baisse_b", "Test : idem, doji hebdomadaire plus souple",
+     "Même test, mais le doji hebdomadaire est accepté jusqu'à un corps de 20 % de la bougie (au lieu de 10 %).",
+     dict(REGLES_OFFICIELLES, tendance_longue=False, tendance_mensuelle=2, fin_baisse_hebdo=2, hebdo_seuil=0.20)),
 ]
 
 
@@ -2526,6 +2567,7 @@ def comparer_variantes(donnees, analyses, taux, demo, debut):
             return None
         r = resume_variante(s, cle, lib, desc)
         r["officielle"] = opts is REGLES_OFFICIELLES
+        r["entonnoir"] = s.get("entonnoir")
         out.append(r)
     return out
 def _num(v, d=4):
@@ -2640,7 +2682,11 @@ def variantes(donnees, analyses, taux, demo):
     try:
         deb_e = ESSAI_DEMO if demo else ESSAI_DEBUT
         deb_o = DEBUT_DEMO if demo else None
-        return {"essai": comparer_variantes(donnees, analyses, taux, demo, deb_e), "officiel": comparer_variantes(donnees, analyses, taux, demo, deb_o)}
+        res = {"essai": comparer_variantes(donnees, analyses, taux, demo, deb_e), "officiel": comparer_variantes(donnees, analyses, taux, demo, deb_o)}
+        DIAG["entonnoirs"] = [f"{v['id']} : {v['entonnoir']['signaux']} signaux, {v['entonnoir']['mensuel']} après la tendance mensuelle, "
+                              f"{v['entonnoir']['doji_hebdo']} avec un doji hebdo, {v['entonnoir']['baisses']} après les semaines rouges, {v['n'] + v['ouvertes']} trade(s)"
+                              for v in (res["essai"] or []) if v.get("entonnoir")]
+        return res
     except Exception as e:
         DIAG["variantes_erreur"] = f"{type(e).__name__}: {e}"[:160]
         return None
@@ -2751,6 +2797,8 @@ def main():
         print(f"VERIFICATION : essai sur le passé depuis {ESSAI_DEBUT} : {DIAG['essai_trades']} trade(s) clos, {DIAG['essai_ouvertes']} position(s) ouverte(s)")
     if "variantes_erreur" in DIAG:
         print("VERIFICATION : comparaison des variantes en erreur : " + DIAG["variantes_erreur"])
+    for ligne in DIAG.get("entonnoirs", []):
+        print("VERIFICATION : filtre (essai) " + ligne)
     print(f"VERIFICATION : date du serveur (UTC) {dt.datetime.now(dt.timezone.utc):%d/%m/%Y %H:%M}")
     if "retard_avant" in DIAG:
         print(f"VERIFICATION : rattrapage des bougies en retard : {DIAG['retard_avant']} avant, "
