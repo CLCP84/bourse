@@ -1820,10 +1820,11 @@ function detailRes(q){
   return m.slice(0,3).map(function(c){
     var u=c.slice(-3)===".PA"?" €":" $";
     var rows=G[c].map(function(l){
-      var d=l[0],sp=l[1],t6=l[2],m2=l[3],vA=l[4],bA=l[5],vB=l[6],bB=l[7],ne=l[8],m200=l[9];
+      var d=l[0],sp=l[1],t6=l[2],m2=l[3],vA=l[4],bA=l[5],vB=l[6],bB=l[7],ne=l[8],m200=l[9],cC=l[10],rC=l[11],cP=l[12],rP=l[13];
+      var det='<br><small>Bougie hebdo (Heikin Ashi) : semaine en cours, corps '+(cC==null?"—":cC+" %")+', '+rC+' semaine(s) rouge(s) avant ; semaine précédente, corps '+(cP==null?"—":cP+" %")+', '+rP+' semaine(s) rouge(s) avant.</small>';
       var fin=function(id,raison){
         if(!raison&&sp<2)raison="Écarté probablement : stop à "+nf(sp,1)+" % du cours, minimum 2 %";
-        if(raison)return '<span class="perte">✗</span> '+esc(raison);
+        if(raison)return '<span class="perte">✗</span> '+esc(raison)+(/hebdo/.test(raison)?det:"");
         var p=pris(id,c,ne);
         return p?'<span class="gain">✓</span> <b>Acheté le '+fd(p[1])+' à '+nf(p[2],2)+u+'</b>':'<span class="gain">✓</span> Passe les filtres, mais non acheté (argent disponible, action déjà détenue ou ouverture hors niveaux)'};
       var off=fin("sortie_6m",!t6?"Écarté : pas de tendance haussière sur 6 mois":"");
@@ -2306,6 +2307,34 @@ def _hebdo_fin_baisse(df, h, i, n, seuil):
     return doji_vu, baisses
 
 
+def _hebdo_corps(df, h, i):
+    """Pour le diagnostic : corps (en % de la bougie) de la bougie HA hebdomadaire de la semaine en cours (connue jusqu'à la séance i)
+    et de la dernière semaine terminée, avec le nombre de semaines rouges consécutives qui précèdent chacune."""
+    w = h["wk"][i]
+    k = int(np.searchsorted(h["idx"], w))
+    ha = h["ha"].iloc[:k]
+    def rouges(fin):
+        n = 0
+        while fin - n - 1 >= 0 and float(ha.c.iloc[fin - n - 1]) < float(ha.o.iloc[fin - n - 1]):
+            n += 1
+        return n
+    prev = cur = None
+    rp = rc = 0
+    if k >= 1:
+        a = ha.iloc[-1]
+        amp = float(a.h - a.l)
+        prev = round(abs(float(a.c - a.o)) / amp * 100) if amp > 0 else None
+        rp = rouges(k - 1)
+        s0 = int(np.searchsorted(h["wk"], w))
+        O, H_, L_, C = float(df.Open.iloc[s0]), float(df.High.iloc[s0:i + 1].max()), float(df.Low.iloc[s0:i + 1].min()), float(df.Close.iloc[i])
+        c = (O + H_ + L_ + C) / 4
+        o = (float(ha.o.iloc[-1]) + float(ha.c.iloc[-1])) / 2
+        amp = max(H_, o, c) - min(L_, o, c)
+        cur = round(abs(c - o) / amp * 100) if amp > 0 else None
+        rc = rouges(k)
+    return cur, rc, prev, rp
+
+
 def _hebdo_prepare(df):
     """Bougies Heikin Ashi hebdomadaires (semaines civiles) construites à partir des séances quotidiennes."""
     wk = df.index.to_period("W").astype("int64")
@@ -2768,7 +2797,7 @@ def diagnostic_essai(donnees, analyses, demo):
                 vub, bsb = _hebdo_fin_baisse(df, hb, i, 2, 0.20)
                 ne = df.index[i + 1].strftime("%Y-%m-%d") if i + 1 < len(df) else ""
                 lignes.append([d.strftime("%Y-%m-%d"), round((cl_ - n["stop"]) / cl_ * 100, 2), int(bool(t6.iloc[i])),
-                               int(_mensuel_haussier(mo, i, 2)), int(vua), int(bsa), int(vub), int(bsb), ne, int(bool(m200_ok.iloc[i]))])
+                               int(_mensuel_haussier(mo, i, 2)), int(vua), int(bsa), int(vub), int(bsb), ne, int(bool(m200_ok.iloc[i]))] + list(_hebdo_corps(df, hb, i)))
             sortie[code] = lignes
         return sortie
     except Exception as e:
