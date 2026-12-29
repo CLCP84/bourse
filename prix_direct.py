@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Publie les derniers cours (bougies de 5 minutes) des actions suivies dans prix.json.
 
-Lancé toutes les 15 minutes par GitHub (prix.yml). Le fichier est ensuite lu par le bouton
-« Actualiser les cours » du portefeuille. Il contient uniquement des cours publics :
+Lancé régulièrement par GitHub pendant la Bourse (prix.yml). Le fichier est ensuite lu par la page à
+chaque ouverture, et par le bouton « Actualiser les cours » du portefeuille. Il contient uniquement des cours publics :
 aucune information sur ton portefeuille n'est envoyée ici.
 
   python3 prix_direct.py            cours réels (Yahoo Finance)
@@ -23,23 +23,29 @@ FX = "EURUSD=X"
 
 
 def extraire(df, lot, tz):
-    """Dernier cours et clôture de la séance précédente de chaque code d'un lot téléchargé."""
+    """Dernier cours, plus bas de la séance (b) et clôture de la séance précédente de chaque code d'un lot téléchargé."""
     sortie = {}
     for c in lot:
         try:
-            s = (df[c]["Close"] if isinstance(df.columns, pd.MultiIndex) else df["Close"]).dropna()
+            d = df[c] if isinstance(df.columns, pd.MultiIndex) else df
+            d = d.dropna(subset=["Close"])
+            s = d["Close"]
             if s.empty:
                 continue
             idx = s.index.tz_localize("UTC") if s.index.tz is None else s.index
             jours = [d for d in idx.tz_convert(tz).date]
             dernier = jours[-1]
-            avant = s[np.array([d < dernier for d in jours])]
+            passe = np.array([j < dernier for j in jours])
+            avant = s[passe]
+            bas = float(d["Low"][~passe].min())
             px = float(s.iloc[-1])
             if not px > 0:
                 continue
             prev = float(avant.iloc[-1]) if len(avant) else None
             sortie[c] = {"p": round(px, 4), "v": round(prev, 4) if prev else None,
                          "t": int(idx[-1].timestamp())}
+            if bas > 0:
+                sortie[c]["b"] = round(bas, 4)
         except Exception:
             continue
     return sortie

@@ -1021,6 +1021,8 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .verdict-i{margin:12px 0 0;font-size:14px;line-height:1.5}
 .alerte-s{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--accent-soft);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:13.5px}
 .alerte-s span{flex:1 1 260px;min-width:0}
+.alerte-stop{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:color-mix(in srgb,var(--loss) 14%,var(--surface));border:2px solid var(--loss);border-radius:12px;padding:12px 14px;margin:0 0 16px;font-size:14.5px}
+.alerte-stop>div{flex:1 1 260px;min-width:0}.alerte-stop b{color:var(--loss)}.alerte-stop ul{margin:4px 0 0;padding-left:18px}
 .lien{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font:inherit;text-decoration:underline}
 
 /* simulateur */
@@ -1123,13 +1125,18 @@ var uid=function(){return Date.now().toString(36)+Math.random().toString(36).sli
 
 /* calculs */
 var cours=function(c){return D.cours[c]||null};
-/* cours en direct : lus dans prix.json, publié toutes les 15 minutes par GitHub (aucune donnée du portefeuille n'en sort) */
+/* cours en direct : lus dans prix.json à chaque ouverture ou rechargement de la page, fichier publié régulièrement par GitHub (aucune donnée du portefeuille n'en sort) */
 var DEPOT="CLCP84/bourse";
 var LIVE={px:{},t:null,gen:null,ok:0,n:0,err:null,busy:false,fx:false};
 function hParis(ts){try{return new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(ts*1000)).replace(",","")}catch(e){return ""}}
 function hm(ts){try{return new Intl.DateTimeFormat("fr-FR",{timeZone:"Europe/Paris",hour:"2-digit",minute:"2-digit"}).format(new Date(ts*1000))}catch(e){return ""}}
-function actualiser(){
+function jourParis(ts){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(ts*1000))}catch(e){return ""}}
+function actualiser(auto){
   if(LIVE.busy)return;
+  if(auto&&!P.positions.length)return;
+  LIVE.essai=Date.now();
+  /* actualisation automatique : ne pas redessiner la page pendant une saisie */
+  var render=function(){var a=document.activeElement;if(auto===true&&a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&$("#vue").contains(a))return;dessiner()};
   var codes=[];P.positions.forEach(function(p){if(p.code&&codes.indexOf(p.code)<0)codes.push(p.code)});
   if(!codes.length){LIVE.err="Aucune position à actualiser.";render();return}
   LIVE.busy=true;LIVE.err=null;render();
@@ -1139,7 +1146,7 @@ function actualiser(){
     .then(function(j){
       var C=j&&j.cours;if(!C)throw new Error("vide");
       var ok=0;
-      codes.forEach(function(c){var e=C[c];if(e&&e.p>0){LIVE.px[c]={px:e.p,prev:e.v>0?e.v:null,date:e.t?hParis(e.t):""};ok++}});
+      codes.forEach(function(c){var e=C[c];if(e&&e.p>0){LIVE.px[c]={px:e.p,prev:e.v>0?e.v:null,date:e.t?hParis(e.t):"",bas:e.b>0?e.b:null,jour:e.t?jourParis(e.t):""};ok++}});
       var fx=C["EURUSD=X"];
       if(fx&&fx.p>0.5&&fx.p<2.5&&P.positions.some(function(p){return p.dev==="$"})){D.taux=fx.p;LIVE.fx=true}
       LIVE.busy=false;LIVE.n=codes.length;LIVE.ok=ok;LIVE.gen=j.genere||null;
@@ -1150,7 +1157,7 @@ function actualiser(){
     .catch(function(e){
       clearTimeout(tm);LIVE.busy=false;
       LIVE.err=String(e&&e.message).indexOf("http 404")===0
-        ?"Les cours en direct ne sont pas encore publiés. Dans GitHub, ouvre Actions > Prix en direct > Run workflow, attends la coche verte, puis réessaie."
+        ?"Les cours en direct ne sont pas encore publiés. Dans GitHub, ouvre Actions > Prix en direct > Run workflow, attends 3 minutes, puis réessaie."
         :"Impossible de lire les cours en direct (réseau ou bloqueur de contenu). Les cours de la dernière clôture restent affichés.";
       render();
     });
@@ -1160,8 +1167,8 @@ function etatLive(){
   var h='';
   if(LIVE.t&&LIVE.gen){
     var age=Math.max(0,Math.round((Date.now()/1000-LIVE.gen)/60));
-    h+='<div class="sous">Cours publiés à '+hm(LIVE.gen)+' (il y a '+(age>=120?Math.round(age/60)+" h":age+" min")+'), '+LIVE.ok+'/'+LIVE.n+' action(s)'+(LIVE.fx?", taux EUR/USD à jour":"")+'. Mis à jour toutes les 15 minutes environ, du lundi au vendredi pendant les heures de Bourse.</div>';
-    if(age>180)h+='<div class="sous">Ces cours datent de plus de 3 heures : la Bourse est probablement fermée.</div>';
+    h+='<div class="sous">Cours publiés à '+hm(LIVE.gen)+' (il y a '+(age>=120?Math.round(age/60)+" h":age+" min")+'), '+LIVE.ok+'/'+LIVE.n+' action(s)'+(LIVE.fx?", taux EUR/USD à jour":"")+'. Relus à chaque ouverture de la page.</div>';
+    if(age>180)h+='<div class="sous">Ces cours datent de plus de 3 heures : la Bourse est fermée ou GitHub a pris du retard.</div>';
   }else h+='<div class="sous">Valeurs en euros, calculées sur la dernière clôture.</div>';
   if(LIVE.err)h+='<div class="sous perte" role="status">'+esc(LIVE.err)+'</div>';
   return h;
@@ -1175,11 +1182,21 @@ function valeur(p){
   return {nat:nat,cur:cur,value:val,cost:cost,latent:val-cost,latentPct:cost?(val-cost)/cost*100:0,
     day:prev!=null?p.qty*(nat-prev)/fx:null,dayPct:prev?(nat/prev-1)*100:null,date:k?k[2]:null,manuel:!k,live:!!L};
 }
+/* stop atteint : cours actuel au stop ou en dessous, ou plus bas de la séance au stop ou en dessous (sauf le jour de l'achat, où ce plus bas peut précéder l'achat) */
+function basStop(p){var L=LIVE.px[p.code];return p.stop!=null&&L&&L.bas!=null&&L.bas<=p.stop&&L.jour&&p.date&&p.date<L.jour?L.bas:null}
 function etatPos(p,v){
   if(!v||v.noFx&&false)return null;
-  if(p.stop!=null&&v.nat<=p.stop)return "ko";
+  if(p.stop!=null&&(v.nat<=p.stop||basStop(p)!=null))return "ko";
   if(p.obj!=null&&v.nat>=p.obj)return "ok";
   return null;
+}
+function alerteStop(){
+  var l=P.positions.map(function(p){return {p:p,v:valeur(p)}}).filter(function(r){return etatPos(r.p,r.v)==="ko"});
+  if(!l.length)return "";
+  return '<div class="alerte-stop" role="alert"><div><b>Stop atteint sur '+l.length+' action'+(l.length>1?"s":"")+'</b><ul>'+l.map(function(r){
+    var p=r.p,v=r.v,d=" "+p.dev;
+    return '<li>'+esc(p.nom||NOM(p.code))+' : stop '+nf(p.stop)+d+', '+(v.nat<=p.stop?"cours "+nf(v.nat)+d:"plus bas de la séance "+nf(basStop(p))+d+", cours remonté à "+nf(v.nat)+d)+(v.date?" ("+esc(v.date)+")":"")+'</li>'}).join("")+
+    '</ul></div>'+(S.tab==="portefeuille"?"":'<button type="button" class="btn petit pri" data-act="aller" data-t="portefeuille">Voir mes positions</button>')+'</div>';
 }
 function totaux(){
   var rows=P.positions.map(function(p){return {p:p,v:valeur(p)}}),ok=rows.filter(function(r){return r.v&&!r.v.noFx});
@@ -1333,10 +1350,10 @@ function filtre(liste){
 /* vues */
 function vueApercu(){
   var T=totaux(),st=statsTrades(),vide=!P.positions.length;
-  var h='<div class="tete"><div><h1>Aperçu</h1><div class="sous">Clôture du '+esc(D.seance)+' · mis à jour le '+esc(D.maj)+'</div></div></div>';
+  var h='<div class="tete"><div><h1>Aperçu</h1><div class="sous">Clôture du '+esc(D.seance)+' · mis à jour le '+esc(D.maj)+'</div>'+(vide?"":etatLive())+'</div></div>';
   if(D.demo)h+='<div class="demo">Mode démo : cours fictifs, ne pas utiliser pour investir.</div>';
   h+='<div class="kpis">'+
-    tuile("Valeur du portefeuille",vide?"—":eur(T.val),vide?"Aucune position":(T.day?pc(T.day/(T.val-T.day||1)*100)+" ("+eurS(T.day)+") sur la séance":"Cours de la dernière clôture"),"")+
+    tuile("Valeur du portefeuille",vide?"—":eur(T.val),vide?"Aucune position":(T.day?pc(T.day/(T.val-T.day||1)*100)+" ("+eurS(T.day)+") sur la séance":(LIVE.t?"Avec les cours actualisés":"Cours de la dernière clôture")),"")+
     tuile("Gain ou perte latent",vide?"—":eurS(T.latent),vide?"":pc(T.pct)+" sur "+eur(T.cost,0)+" investis",cl(T.latent))+
     tuile("Gain ou perte réalisé",st?eurS(st.total):"—",st?st.n+" trade"+(st.n>1?"s":"")+" clôturé"+(st.n>1?"s":""):"Aucun trade clôturé",st?cl(st.total):"")+
     tuile("Signaux du jour",D.signaux.length,D.repli.length+" action"+(D.repli.length>1?"s":"")+" en repli sous la MM50","")+'</div>';
@@ -1419,8 +1436,8 @@ function cartePos(r){
 }
 function vuePortefeuille(){
   var T=totaux();
-  var h='<div class="tete"><div><h1>Portefeuille</h1>'+etatLive()+'</div><div class="actions" style="margin:0"><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button><button type="button" class="btn" data-act="live"'+(LIVE.busy?" disabled":"")+'>'+(LIVE.busy?"Actualisation…":"Actualiser les cours")+'</button><button type="button" class="btn" data-act="export">Exporter ou importer</button></div></div>';
-  h+=bandeauSauv();
+  var h='<div class="tete"><div><h1>Portefeuille</h1>'+etatLive()+'</div><div class="actions" style="margin:0"><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button><button type="button" class="btn" data-act="live"'+(LIVE.busy?" disabled":"")+'>'+(LIVE.busy?"Actualisation…":"Actualiser les cours")+'</button><button type="button" class="btn" data-act="alertes">Alertes iPhone</button><button type="button" class="btn" data-act="export">Exporter ou importer</button></div></div>';
+  h+=bandeauAlertes()+bandeauSauv();
   if(!P.positions.length){
     h+='<div class="vide"><b>Aucune position pour l\'instant</b>Ajoute une action que tu as achetée : tu verras son gain ou sa perte, son stop et son objectif.<br><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button></div>';
   }else{
@@ -1431,7 +1448,7 @@ function vuePortefeuille(){
     var rows=T.rows.slice().sort(function(a,b){return (b.v&&b.v.value||0)-(a.v&&a.v.value||0)});
     h+='<section><h2>Positions <span class="n">'+rows.length+'</span></h2><div class="grille">'+rows.map(cartePos).join("")+'</div></section>';
   }
-  return h+'<p class="note">Ton portefeuille est enregistré dans ce navigateur, sur cet appareil, et n\'est envoyé nulle part. Pour le retrouver sur un autre appareil, utilise « Exporter ou importer ». Les valeurs en euros des actions américaines utilisent le taux EUR/USD de la dernière clôture ou de la dernière actualisation : c\'est une estimation, ton courtier peut appliquer un autre taux.</p>';
+  return h+'<p class="note">Ton portefeuille est enregistré dans ce navigateur, sur cet appareil, et n\'est envoyé nulle part, sauf la liste que tu copies toi-même pour les alertes iPhone. Pour le retrouver sur un autre appareil, utilise « Exporter ou importer ». Les valeurs en euros des actions américaines utilisent le taux EUR/USD de la dernière clôture ou de la dernière actualisation : c\'est une estimation, ton courtier peut appliquer un autre taux.</p>';
 }
 /* objectif annuel 2027 : +1 % par mois (composé), suivi mois par mois. Données stockées dans P.obj27, donc exportées avec le portefeuille. */
 var ANNEE=2027,TX=0.01,CIBLE_AN=Math.pow(1+TX,12)-1;
@@ -1971,10 +1988,11 @@ function chrome(){
 function marquerNav(){$$("[data-act=aller]").forEach(function(b){if(b.getAttribute("data-t")===S.tab)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})}
 function render(){
   AFTER.length=0;gid=0;
-  $("#vue").innerHTML=VUES[S.tab]();
+  $("#vue").innerHTML=alerteStop()+VUES[S.tab]();
   marquerNav();AFTER.forEach(function(f){f()});AFTER.length=0;
   var q=$("#q");if(q)q.addEventListener("input",function(){S.q=q.value;listes()});
 }
+var dessiner=render;
 function route(){var t=(location.hash||"").replace("#","");var nouveau=TABS.some(function(x){return x[0]===t})?t:"apercu";var chg=nouveau!==S.tab;S.tab=nouveau;render();if(chg)window.scrollTo(0,0)}
 function majTheme(){var t=null;try{t=localStorage.getItem(THEME)}catch(e){}var r=document.documentElement;if(t==="light"||t==="dark")r.setAttribute("data-theme",t);else r.removeAttribute("data-theme");var b=$("#theme");if(b)b.textContent="Thème : "+(t==="light"?"clair":t==="dark"?"sombre":"auto")}
 function changerTheme(){var t=null;try{t=localStorage.getItem(THEME)}catch(e){}var n=t==="light"?"dark":(t==="dark"?null:"light");try{if(n)localStorage.setItem(THEME,n);else localStorage.removeItem(THEME)}catch(e){}majTheme()}
@@ -2082,6 +2100,24 @@ function formVente(p){
     });
   });
 }
+/* alertes iPhone : texte à coller dans le secret GitHub POSITIONS (code, stop et date d'achat seulement, ni quantité ni montant) */
+var CLE_AL="alertes_iphone_ha";
+function texteAlertes(){return JSON.stringify(P.positions.filter(function(p){return p.stop!=null&&p.date}).map(function(p){return {c:p.code,s:p.stop,d:p.date}}).sort(function(a,b){return a.c<b.c?-1:a.c>b.c?1:a.d<b.d?-1:a.d>b.d?1:a.s-b.s}))}
+function bandeauAlertes(){
+  var t=null;try{t=localStorage.getItem(CLE_AL)}catch(e){}
+  if(t===null||t===texteAlertes())return "";
+  return '<div class="alerte-s" role="status"><span>Tes actions ou tes stops ont changé : la liste des alertes iPhone n\'est plus à jour.</span><button type="button" class="btn petit pri" data-act="alertes">Mettre à jour</button></div>';
+}
+function formAlertes(){
+  var g="https://github.com/"+DEPOT,sans=P.positions.filter(function(p){return p.stop==null}).length;
+  ouvrir('<h2>Alertes iPhone</h2><p class="aide" style="margin:0">Pour recevoir une notification quand un stop est atteint, même page fermée. À refaire après chaque achat, vente ou changement de stop.</p>'+
+    '<ol style="padding-left:20px;line-height:1.7"><li>Appuie sur <b>Copier la liste</b> ci-dessous.</li>'+
+    '<li>Ouvre <a href="'+g+'/settings/secrets/actions/POSITIONS" target="_blank" rel="noopener">le secret POSITIONS</a>, colle la liste dans la grande case, puis valide avec le bouton vert. La première fois, passe par <a href="'+g+'/settings/secrets/actions/new" target="_blank" rel="noopener">Nouveau secret</a> et écris <b>POSITIONS</b> dans « Name ».</li>'+
+    '<li>Ouvre <a href="'+g+'/actions/workflows/prix.yml" target="_blank" rel="noopener">Prix en direct</a>, appuie sur <b>Run workflow</b>, coche la notification de test si tu veux vérifier, puis valide avec le bouton vert.</li></ol>'+
+    '<div class="champ large"><label for="al-t">Liste (actions, stops et dates d\'achat, sans quantité ni montant)</label><textarea id="al-t" readonly rows="4" spellcheck="false">'+esc(texteAlertes())+'</textarea></div>'+
+    (sans?'<p class="aide">'+sans+' position'+(sans>1?"s":"")+' sans stop : pas d\'alerte possible.</p>':"")+
+    '<div class="pied"><button type="button" class="btn" data-act="fermer">Fermer</button><button type="button" class="btn pri" data-act="al-copier">Copier la liste</button></div>');
+}
 function formIO(){
   var s=lireSauv();
   ouvrir('<h2>Exporter ou importer</h2><p class="aide" style="margin:0">Pour sauvegarder ton portefeuille ou le retrouver sur un autre appareil, télécharge un fichier ou copie le texte. Pour importer, choisis un fichier de sauvegarde ou colle un texte exporté : il remplace les données de cet appareil (positions, trades et objectif '+ANNEE+').</p>'+
@@ -2118,6 +2154,8 @@ document.addEventListener("click",function(e){
   if(a==="suppr-pos"){if(confirm("Supprimer cette position ? Elle ne sera pas comptée comme un trade.")){P.positions=P.positions.filter(function(x){return x.id!==id});sauver();fermer();render()}return}
   if(a==="suppr-trade"){if(confirm("Supprimer ce trade du journal ?")){P.trades=P.trades.filter(function(x){return x.id!==id});sauver();render()}return}
   if(a==="export"){formIO();return}
+  if(a==="alertes"){formAlertes();return}
+  if(a==="al-copier"){var tl=$("#al-t");tl.select();try{document.execCommand("copy")}catch(x){}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(tl.value).catch(function(){});try{localStorage.setItem(CLE_AL,tl.value)}catch(x){}b.textContent="Copié";render();return}
   if(a==="io-copier"){var ta=$("#io-t");ta.select();try{document.execCommand("copy")}catch(x){}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value);noterSauv();b.textContent="Copié";return}
   if(a==="io-importer"){
     var er=$("#io-err");er.textContent="";var o;
@@ -2149,6 +2187,10 @@ function verifierMaj(){
 window.verifierMaj=verifierMaj;verifierMaj();
 var lw=innerWidth,rt=null;window.addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(function(){if(Math.abs(innerWidth-lw)>40&&(S.tab==="performance"||S.tab==="apercu"||S.tab==="simulateur")&&!($("#dlg")||{}).open){lw=innerWidth;render()}},200)});
 route();
+/* cours relus à chaque ouverture ou rechargement, et au retour sur la page (icône de l'iPhone, changement d'onglet) */
+actualiser(true);
+function retour(){if(document.visibilityState!=="hidden"&&Date.now()-(LIVE.essai||0)>60000)actualiser(true)}
+document.addEventListener("visibilitychange",retour);window.addEventListener("pageshow",retour);
 })();
 """
 
