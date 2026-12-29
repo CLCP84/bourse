@@ -942,7 +942,11 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .champ label,.champ .lbl{font-size:13px;color:var(--ink2)}
 .champ input,.champ select,.champ textarea{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--page);min-height:40px}
 .champ textarea{min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.champ textarea.com-t{min-height:88px;font:inherit;font-size:16px;line-height:1.45;resize:vertical}
 .champ small{color:var(--ink2);font-size:12px}
+.com{border-left:3px solid var(--line);padding:1px 0 1px 10px;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.com b{display:block;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.com.vide-c{color:var(--ink2)}
 .recap{background:var(--page);border-radius:12px;padding:10px 12px;font-size:13.5px;margin:4px 0 12px;line-height:1.55}
 .recap b{font-weight:650}
 .erreur{color:var(--loss);font-size:13px;min-height:18px;margin:0 0 8px}
@@ -1410,7 +1414,7 @@ function cartePos(r){
   }
   if(p.stop!=null)h+='<div><dt>Stop</dt><dd>'+nf(p.stop)+" "+d+(eqP(p,p.stop)?'<small>≈ '+eqP(p,p.stop)+'</small>':"")+(v?'<small>'+pc((p.stop/v.nat-1)*100)+' du cours</small>':"")+'</dd></div>';
   if(p.obj!=null)h+='<div><dt>Objectif</dt><dd>'+nf(p.obj)+" "+d+(eqP(p,p.obj)?'<small>≈ '+eqP(p,p.obj)+'</small>':"")+(v?'<small>'+pc((p.obj/v.nat-1)*100)+' du cours</small>':"")+'</dd></div>';
-  h+='</dl><div class="actions" style="margin-top:2px"><button type="button" class="btn pri petit" data-act="vendre" data-id="'+p.id+'">Vendre</button><button type="button" class="btn petit" data-act="modifier" data-id="'+p.id+'">Modifier</button>'+btns(p.code)+'</div></article>';
+  h+='</dl>'+(p.note?blocCom("Commentaire d'achat",p.note):"")+'<div class="actions" style="margin-top:2px"><button type="button" class="btn pri petit" data-act="vendre" data-id="'+p.id+'">Vendre</button><button type="button" class="btn petit" data-act="modifier" data-id="'+p.id+'">Modifier</button>'+btns(p.code)+'</div></article>';
   return h;
 }
 function vuePortefeuille(){
@@ -1636,10 +1640,40 @@ function formReleve(key){
     });
   });
 }
+/* commentaires d'achat (p.note, x.noteAchat) et de vente (x.noteVente) : enregistrés avec le portefeuille, donc inclus dans la sauvegarde */
+function champCom(id,lab,val,ph){return '<div class="champ large"><label for="'+id+'">'+lab+'</label><textarea class="com-t" id="'+id+'" rows="3" placeholder="'+esc(ph)+'">'+esc(val||"")+'</textarea></div>'}
+var lireCom=function(id){return String(($(id)||{}).value||"").trim()};
+var PH_ACHAT="Pourquoi tu achètes, ce que tu attends…",PH_VENTE="Pourquoi tu vends, ce que tu retiens…";
+function blocCom(titre,txt){return '<div class="com'+(txt?"":" vide-c")+'"><b>'+esc(titre)+'</b>'+(txt?esc(txt):"Pas de commentaire")+'</div>'}
+function carteCom(o){
+  var x=o.x,t=o.t,h='<article class="pos"><header><div class="id"><span class="nom">'+esc(x.nom||NOM(x.code))+'</span><span class="tick">'+esc(x.tick||TICK(x.code))+'</span></div>'+
+    (t?'<div class="px"><b class="'+cl(x.pnl)+'">'+eurS(x.pnl)+'</b><small class="'+cl(x.pnl)+'">'+pc(x.pnlPct)+'</small></div>':'<div class="px"><small>Position ouverte</small></div>')+'</header>';
+  h+=blocCom("Achat du "+fd(t?x.dateAchat:x.date),t?x.noteAchat:x.note);
+  if(t)h+=blocCom("Vente du "+fd(x.dateVente),x.noteVente);
+  return h+'<div class="actions" style="margin-top:2px"><button type="button" class="btn petit" data-act="commenter" data-id="'+x.id+'">Modifier les commentaires</button></div></article>';
+}
+function vueCommentaires(){
+  var l=P.positions.map(function(x){return {x:x,t:false,d:x.date||""}}).concat(P.trades.map(function(x){return {x:x,t:true,d:x.dateVente||""}}));
+  if(!l.length)return '<div class="vide"><b>Aucun commentaire</b>Quand tu ajoutes une position ou que tu la vends, tu peux écrire un commentaire. Tu les retrouves tous ici.<br><button type="button" class="btn pri" data-act="aller" data-t="portefeuille">Aller au portefeuille</button></div>';
+  l.sort(function(a,b){return a.d<b.d?1:(a.d>b.d?-1:0)});
+  return '<section><h2>Historique des commentaires <span class="n">'+l.length+'</span></h2><p class="aide">Du plus récent au plus ancien, à la date de vente, ou d\'achat si la position est encore ouverte.</p><div class="grille">'+l.map(carteCom).join("")+'</div></section>'+ligneSauv();
+}
+function formCom(id){
+  var t=P.trades.filter(function(x){return x.id===id})[0],p=t?null:P.positions.filter(function(x){return x.id===id})[0],x=t||p;if(!x)return;
+  ouvrir('<h2>Commentaires : '+esc(x.nom||NOM(x.code))+'</h2><form id="fc" novalidate><div class="champs">'+
+    champCom("c-achat","Achat du "+fd(t?x.dateAchat:x.date),t?x.noteAchat:x.note,PH_ACHAT)+(t?champCom("c-vente","Vente du "+fd(x.dateVente),x.noteVente,PH_VENTE):"")+
+    '</div><div class="pied"><button type="button" class="btn" data-act="fermer">Annuler</button><button type="submit" class="btn pri">Enregistrer</button></div></form>',function(){
+    $("#fc").addEventListener("submit",function(ev){ev.preventDefault();
+      if(t){t.noteAchat=lireCom("#c-achat");t.noteVente=lireCom("#c-vente")}else p.note=lireCom("#c-achat");
+      var ok=sauver();fermer();if(!ok)alert("Impossible d'enregistrer sur cet appareil (navigation privée ?).");render();
+    });
+  });
+}
 function vuePerformance(){
   var st=statsTrades(),T=totaux();
-  var h='<div class="tete"><div><h1>Performance</h1><div class="sous">'+(S.perf==="trades"?"Résultat des trades clôturés, frais inclus.":"Objectif annuel de +1 % par mois, suivi mois par mois.")+'</div></div></div>'+
-    '<div class="outils"><div class="seg" role="group" aria-label="Affichage">'+[["objectif","Objectif "+ANNEE],["trades","Trades clôturés"]].map(function(x){return '<button type="button" data-act="perf" data-v="'+x[0]+'" aria-pressed="'+(S.perf===x[0])+'">'+x[1]+'</button>'}).join("")+'</div></div>';
+  var h='<div class="tete"><div><h1>Performance</h1><div class="sous">'+(S.perf==="trades"?"Résultat des trades clôturés, frais inclus.":S.perf==="commentaires"?"Tes commentaires d'achat et de vente.":"Objectif annuel de +1 % par mois, suivi mois par mois.")+'</div></div></div>'+
+    '<div class="outils"><div class="seg" role="group" aria-label="Affichage">'+[["objectif","Objectif "+ANNEE],["trades","Trades clôturés"],["commentaires","Commentaires"]].map(function(x){return '<button type="button" data-act="perf" data-v="'+x[0]+'" aria-pressed="'+(S.perf===x[0])+'">'+x[1]+'</button>'}).join("")+'</div></div>';
+  if(S.perf==="commentaires")return h+bandeauSauv()+vueCommentaires()+note();
   if(S.perf!=="trades")return h+bandeauSauv()+vueObjectif()+note();
   if(!st){
     return h+'<div class="vide"><b>Aucun trade clôturé</b>Quand tu vends une position, son résultat apparaît ici : gain cumulé, taux de réussite, journal des trades.<br><button type="button" class="btn pri" data-act="aller" data-t="portefeuille">Aller au portefeuille</button></div>'+note();
@@ -1969,6 +2003,7 @@ function formPosition(p,pre){
    '<div class="champ"><label for="f-stop">Stop <span class="u-nat"></span></label><input id="f-stop" type="number" step="any" min="0" inputmode="decimal" value="'+(p&&p.stop!=null?p.stop:(pre.stop!=null?pre.stop.toFixed(2):""))+'"></div>'+
    '<div class="champ"><label for="f-obj">Objectif <span class="u-nat"></span></label><input id="f-obj" type="number" step="any" min="0" inputmode="decimal" value="'+(p&&p.obj!=null?p.obj:(pre.obj!=null?pre.obj.toFixed(2):""))+'"></div>'+
    '<div class="champ g-man large" hidden><label for="f-man">Dernier cours connu (cette action n\'est pas suivie par le scanner)</label><input id="f-man" type="number" step="any" min="0" inputmode="decimal" value="'+(p&&p.manuel!=null?p.manuel:"")+'"></div>'+
+   champCom("f-note","Commentaire d'achat (facultatif)",p?p.note:"",PH_ACHAT)+
    '</div><div class="recap" id="f-recap" aria-live="polite"></div><p class="erreur" id="f-err" role="alert"></p><div class="pied">'+
    (edit?'<button type="button" class="btn danger" data-act="suppr-pos" data-id="'+p.id+'" style="margin-right:auto">Supprimer la position</button>':"")+
    '<button type="button" class="btn" data-act="fermer">Annuler</button><button type="submit" class="btn pri">Enregistrer</button></div></form>';
@@ -2006,7 +2041,7 @@ function formPosition(p,pre){
       if((r.st!=null)!==(r.ob!=null))return void(err.textContent="Renseigne le stop et l'objectif ensemble, ou aucun des deux.");
       var man=num("#f-man");
       var pos={id:p?p.id:uid(),code:r.e.c,nom:r.e.connu?NOM(r.e.c):r.e.c,tick:r.e.connu?TICK(r.e.c):r.e.c.replace(/\.PA$/,""),dev:r.e.nd,qty:r.qty,pru:r.pru,pruNat:r.nat,
-        saisi:r.px,devSaisie:r.dvs,taux:r.e.nd==="$"?(r.tx||null):null,date:date,frais:r.fr,stop:r.st,obj:r.ob,manuel:r.e.connu?null:man};
+        saisi:r.px,devSaisie:r.dvs,taux:r.e.nd==="$"?(r.tx||null):null,date:date,frais:r.fr,stop:r.st,obj:r.ob,manuel:r.e.connu?null:man,note:lireCom("#f-note")};
       if(p)P.positions=P.positions.map(function(x){return x.id===p.id?pos:x});else P.positions.push(pos);
       var ok=sauver();fermer();if(!ok)alert("Impossible d'enregistrer sur cet appareil (navigation privée ?).");
       if(S.tab!=="portefeuille")location.hash="#portefeuille";else render();
@@ -2019,7 +2054,8 @@ function formVente(p){
    '<div class="champ"><label for="v-px">Prix de vente par action</label><input id="v-px" type="number" step="any" min="0" inputmode="decimal"></div>'+
    (p.dev==="$"?'<div class="champ"><label for="v-dev">Devise du prix de vente</label><select id="v-dev"><option value="€">€ (euros)</option><option value="$">$ (dollars)</option></select></div><div class="champ"><label for="v-taux">Taux (1 € = … $)</label><input id="v-taux" type="number" step="any" min="0" inputmode="decimal" value="'+(D.taux?D.taux.toFixed(4):(p.taux||""))+'"></div>':"")+
    '<div class="champ"><label for="v-date">Date de vente</label><input id="v-date" type="date" value="'+today()+'"></div>'+
-   '<div class="champ"><label for="v-frais">Frais de vente (€, facultatif)</label><input id="v-frais" type="number" step="any" min="0" inputmode="decimal"></div></div>'+
+   '<div class="champ"><label for="v-frais">Frais de vente (€, facultatif)</label><input id="v-frais" type="number" step="any" min="0" inputmode="decimal"></div>'+
+   champCom("v-note","Commentaire de vente (facultatif)","",PH_VENTE)+'</div>'+(p.note?blocCom("Rappel de ton commentaire d'achat",p.note)+'<br>':"")+
    '<div class="recap" id="v-recap" aria-live="polite"></div><p class="erreur" id="v-err" role="alert"></p><div class="pied"><button type="button" class="btn" data-act="fermer">Annuler</button><button type="submit" class="btn pri">Enregistrer la vente</button></div></form>';
   ouvrir(h,function(){
     function calc(){
@@ -2038,7 +2074,7 @@ function formVente(p){
       if(!r.out)return void(err.textContent=p.dev==="$"?"Entre le prix de vente et, si besoin, le taux EUR/USD.":"Entre le prix de vente par action.");
       var date=$("#v-date").value;if(!date)return void(err.textContent="Entre la date de vente.");
       P.trades.push({id:uid(),code:p.code,nom:p.nom||NOM(p.code),tick:p.tick,dev:p.dev,qty:r.q,pru:p.pru,vente:r.out.ve,dateAchat:p.date,dateVente:date,
-        frais:r.out.fa+r.out.fr,pnl:r.out.pnl,pnlPct:r.out.pct});
+        frais:r.out.fa+r.out.fr,pnl:r.out.pnl,pnlPct:r.out.pct,noteAchat:p.note||"",noteVente:lireCom("#v-note")});
       var reste=p.qty-r.q;
       if(reste<=1e-9)P.positions=P.positions.filter(function(x){return x.id!==p.id});
       else P.positions=P.positions.map(function(x){if(x.id!==p.id)return x;var y=Object.assign({},x);y.qty=reste;y.frais=(x.frais||0)-r.out.fa;return y});
@@ -2078,6 +2114,7 @@ document.addEventListener("click",function(e){
   if(a==="ajout"){var c=b.getAttribute("data-code"),s=c&&D.signaux.filter(function(x){return x.c===c})[0];formPosition(null,s?{code:c,stop:s.stop,obj:s.obj}:{});return}
   if(a==="modifier"){var p=P.positions.filter(function(x){return x.id===id})[0];if(p)formPosition(p);return}
   if(a==="vendre"){var p2=P.positions.filter(function(x){return x.id===id})[0];if(p2)formVente(p2);return}
+  if(a==="commenter"){formCom(id);return}
   if(a==="suppr-pos"){if(confirm("Supprimer cette position ? Elle ne sera pas comptée comme un trade.")){P.positions=P.positions.filter(function(x){return x.id!==id});sauver();fermer();render()}return}
   if(a==="suppr-trade"){if(confirm("Supprimer ce trade du journal ?")){P.trades=P.trades.filter(function(x){return x.id!==id});sauver();render()}return}
   if(a==="export"){formIO();return}
@@ -2094,7 +2131,8 @@ document.addEventListener("DOMContentLoaded",function(){});
 dlgInit();
 function dlgInit(){
   dlg=$("#dlg");
-  dlg.addEventListener("click",function(e){if(e.target===dlg)fermer()});
+  var dep=null;dlg.addEventListener("pointerdown",function(e){dep=e.target});
+  dlg.addEventListener("click",function(e){if(e.target===dlg&&dep===dlg)fermer()});   /* sélectionner du texte jusqu'au bord ne ferme pas la fenêtre */
 }
 chrome();majTheme();
 window.addEventListener("hashchange",route);
