@@ -1157,7 +1157,7 @@ function actualiser(auto){
     .catch(function(e){
       clearTimeout(tm);LIVE.busy=false;
       LIVE.err=String(e&&e.message).indexOf("http 404")===0
-        ?"Les cours en direct ne sont pas encore publiés. Dans GitHub, ouvre Actions > Prix en direct > Run workflow, attends la coche verte, puis réessaie."
+        ?"Les cours en direct ne sont pas encore publiés. Dans GitHub, ouvre Actions > Prix en direct > Run workflow, attends 3 minutes, puis réessaie."
         :"Impossible de lire les cours en direct (réseau ou bloqueur de contenu). Les cours de la dernière clôture restent affichés.";
       render();
     });
@@ -1436,8 +1436,8 @@ function cartePos(r){
 }
 function vuePortefeuille(){
   var T=totaux();
-  var h='<div class="tete"><div><h1>Portefeuille</h1>'+etatLive()+'</div><div class="actions" style="margin:0"><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button><button type="button" class="btn" data-act="live"'+(LIVE.busy?" disabled":"")+'>'+(LIVE.busy?"Actualisation…":"Actualiser les cours")+'</button><button type="button" class="btn" data-act="export">Exporter ou importer</button></div></div>';
-  h+=bandeauSauv();
+  var h='<div class="tete"><div><h1>Portefeuille</h1>'+etatLive()+'</div><div class="actions" style="margin:0"><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button><button type="button" class="btn" data-act="live"'+(LIVE.busy?" disabled":"")+'>'+(LIVE.busy?"Actualisation…":"Actualiser les cours")+'</button><button type="button" class="btn" data-act="alertes">Alertes iPhone</button><button type="button" class="btn" data-act="export">Exporter ou importer</button></div></div>';
+  h+=bandeauAlertes()+bandeauSauv();
   if(!P.positions.length){
     h+='<div class="vide"><b>Aucune position pour l\'instant</b>Ajoute une action que tu as achetée : tu verras son gain ou sa perte, son stop et son objectif.<br><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button></div>';
   }else{
@@ -1448,7 +1448,7 @@ function vuePortefeuille(){
     var rows=T.rows.slice().sort(function(a,b){return (b.v&&b.v.value||0)-(a.v&&a.v.value||0)});
     h+='<section><h2>Positions <span class="n">'+rows.length+'</span></h2><div class="grille">'+rows.map(cartePos).join("")+'</div></section>';
   }
-  return h+'<p class="note">Ton portefeuille est enregistré dans ce navigateur, sur cet appareil, et n\'est envoyé nulle part. Pour le retrouver sur un autre appareil, utilise « Exporter ou importer ». Les valeurs en euros des actions américaines utilisent le taux EUR/USD de la dernière clôture ou de la dernière actualisation : c\'est une estimation, ton courtier peut appliquer un autre taux.</p>';
+  return h+'<p class="note">Ton portefeuille est enregistré dans ce navigateur, sur cet appareil, et n\'est envoyé nulle part, sauf la liste que tu copies toi-même pour les alertes iPhone. Pour le retrouver sur un autre appareil, utilise « Exporter ou importer ». Les valeurs en euros des actions américaines utilisent le taux EUR/USD de la dernière clôture ou de la dernière actualisation : c\'est une estimation, ton courtier peut appliquer un autre taux.</p>';
 }
 /* objectif annuel 2027 : +1 % par mois (composé), suivi mois par mois. Données stockées dans P.obj27, donc exportées avec le portefeuille. */
 var ANNEE=2027,TX=0.01,CIBLE_AN=Math.pow(1+TX,12)-1;
@@ -2100,6 +2100,24 @@ function formVente(p){
     });
   });
 }
+/* alertes iPhone : texte à coller dans le secret GitHub POSITIONS (code, stop et date d'achat seulement, ni quantité ni montant) */
+var CLE_AL="alertes_iphone_ha";
+function texteAlertes(){return JSON.stringify(P.positions.filter(function(p){return p.stop!=null&&p.date}).map(function(p){return {c:p.code,s:p.stop,d:p.date}}).sort(function(a,b){return a.c<b.c?-1:a.c>b.c?1:a.d<b.d?-1:a.d>b.d?1:a.s-b.s}))}
+function bandeauAlertes(){
+  var t=null;try{t=localStorage.getItem(CLE_AL)}catch(e){}
+  if(t===null||t===texteAlertes())return "";
+  return '<div class="alerte-s" role="status"><span>Tes actions ou tes stops ont changé : la liste des alertes iPhone n\'est plus à jour.</span><button type="button" class="btn petit pri" data-act="alertes">Mettre à jour</button></div>';
+}
+function formAlertes(){
+  var g="https://github.com/"+DEPOT,sans=P.positions.filter(function(p){return p.stop==null}).length;
+  ouvrir('<h2>Alertes iPhone</h2><p class="aide" style="margin:0">Pour recevoir une notification quand un stop est atteint, même page fermée. À refaire après chaque achat, vente ou changement de stop.</p>'+
+    '<ol style="padding-left:20px;line-height:1.7"><li>Appuie sur <b>Copier la liste</b> ci-dessous.</li>'+
+    '<li>Ouvre <a href="'+g+'/settings/secrets/actions/POSITIONS" target="_blank" rel="noopener">le secret POSITIONS</a>, colle la liste dans la grande case, puis valide avec le bouton vert. La première fois, passe par <a href="'+g+'/settings/secrets/actions/new" target="_blank" rel="noopener">Nouveau secret</a> et écris <b>POSITIONS</b> dans « Name ».</li>'+
+    '<li>Ouvre <a href="'+g+'/actions/workflows/prix.yml" target="_blank" rel="noopener">Prix en direct</a>, appuie sur <b>Run workflow</b>, coche la notification de test si tu veux vérifier, puis valide avec le bouton vert.</li></ol>'+
+    '<div class="champ large"><label for="al-t">Liste (actions, stops et dates d\'achat, sans quantité ni montant)</label><textarea id="al-t" readonly rows="4" spellcheck="false">'+esc(texteAlertes())+'</textarea></div>'+
+    (sans?'<p class="aide">'+sans+' position'+(sans>1?"s":"")+' sans stop : pas d\'alerte possible.</p>':"")+
+    '<div class="pied"><button type="button" class="btn" data-act="fermer">Fermer</button><button type="button" class="btn pri" data-act="al-copier">Copier la liste</button></div>');
+}
 function formIO(){
   var s=lireSauv();
   ouvrir('<h2>Exporter ou importer</h2><p class="aide" style="margin:0">Pour sauvegarder ton portefeuille ou le retrouver sur un autre appareil, télécharge un fichier ou copie le texte. Pour importer, choisis un fichier de sauvegarde ou colle un texte exporté : il remplace les données de cet appareil (positions, trades et objectif '+ANNEE+').</p>'+
@@ -2136,6 +2154,8 @@ document.addEventListener("click",function(e){
   if(a==="suppr-pos"){if(confirm("Supprimer cette position ? Elle ne sera pas comptée comme un trade.")){P.positions=P.positions.filter(function(x){return x.id!==id});sauver();fermer();render()}return}
   if(a==="suppr-trade"){if(confirm("Supprimer ce trade du journal ?")){P.trades=P.trades.filter(function(x){return x.id!==id});sauver();render()}return}
   if(a==="export"){formIO();return}
+  if(a==="alertes"){formAlertes();return}
+  if(a==="al-copier"){var tl=$("#al-t");tl.select();try{document.execCommand("copy")}catch(x){}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(tl.value).catch(function(){});try{localStorage.setItem(CLE_AL,tl.value)}catch(x){}b.textContent="Copié";render();return}
   if(a==="io-copier"){var ta=$("#io-t");ta.select();try{document.execCommand("copy")}catch(x){}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value);noterSauv();b.textContent="Copié";return}
   if(a==="io-importer"){
     var er=$("#io-err");er.textContent="";var o;

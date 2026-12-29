@@ -2,13 +2,20 @@ name: Prix en direct
 # GitHub saute souvent des lancements programmés : chaque lancement automatique reste donc actif
 # et publie les cours toutes les 10 minutes, pendant 5 h 30 au plus ou jusqu'à 21 h 20 UTC.
 # Le lancement suivant attend la fin du précédent, puis prend le relais.
-# Lancé à la main (Run workflow), il publie une seule fois.
+# Lancé à la main (Run workflow), il remplace le lancement en cours et relit donc la liste POSITIONS.
+# Après chaque publication, alertes_stop.py prévient sur l'iPhone si une action achetée a atteint son stop.
 on:
   schedule:
     - cron: "7,22,37,52 6-20 * * 1-5"
   workflow_dispatch:
+    inputs:
+      test:
+        description: "Envoyer une notification de test (alertes stop)"
+        type: boolean
+        default: false
 concurrency:
-  group: prix-${{ github.event_name }}
+  group: prix
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
 permissions:
   contents: write
 jobs:
@@ -21,10 +28,18 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install yfinance pandas
-      - name: Publier prix.json sur la branche prix
+      - name: Reprendre la mémoire des alertes déjà envoyées
+        uses: actions/cache/restore@v5
+        with:
+          path: etat_stops
+          key: stops-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: stops-
+      - name: Publier prix.json sur la branche prix et vérifier les stops
         env:
           JETON: ${{ github.token }}
-          EVENEMENT: ${{ github.event_name }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          POSITIONS: ${{ secrets.POSITIONS }}
+          TEST: ${{ inputs.test && '--test' || '' }}
         run: |
           publier() {
             rm -f prix.json
@@ -40,15 +55,27 @@ jobs:
               git push -q --force "https://x-access-token:${JETON}@github.com/${GITHUB_REPOSITORY}.git" prix
             )
           }
-          if [ "$EVENEMENT" != "schedule" ]; then publier; exit; fi
           fin=$(( $(date +%s) + 19800 ))
           bourse=$(date -u -d "today 21:20" +%s)
           if [ "$bourse" -lt "$fin" ]; then fin=$bourse; fi
+          # Lancé la nuit ou le week-end : une seule publication suffit.
+          if [ "$(date -u +%-H)" -lt 6 ] || [ "$(date -u +%u)" -gt 5 ]; then fin=0; fi
           reussis=0
           while true; do
-            if publier; then reussis=$((reussis + 1)); else echo "Passage raté, nouvel essai dans 10 minutes."; fi
+            if publier; then
+              reussis=$((reussis + 1))
+              if python alertes_stop.py $TEST; then TEST=""; fi
+            else
+              echo "Passage raté, nouvel essai dans 10 minutes."
+            fi
             if [ $(( $(date +%s) + 600 )) -gt "$fin" ]; then break; fi
             sleep 600
           done
           echo "$reussis publication(s) réussie(s)"
           [ "$reussis" -gt 0 ]
+      - name: Garder la mémoire des alertes déjà envoyées
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: etat_stops
+          key: stops-${{ github.run_id }}-${{ github.run_attempt }}
