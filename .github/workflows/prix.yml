@@ -1,30 +1,54 @@
 name: Prix en direct
+# GitHub saute souvent des lancements programmés : chaque lancement automatique reste donc actif
+# et publie les cours toutes les 10 minutes, pendant 5 h 30 au plus ou jusqu'à 21 h 20 UTC.
+# Le lancement suivant attend la fin du précédent, puis prend le relais.
+# Lancé à la main (Run workflow), il publie une seule fois.
 on:
   schedule:
-    - cron: "*/15 8-21 * * 1-5"
+    - cron: "7,22,37,52 6-20 * * 1-5"
   workflow_dispatch:
 concurrency:
-  group: prix
-  cancel-in-progress: true
+  group: prix-${{ github.event_name }}
 permissions:
   contents: write
 jobs:
   prix:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: pip install yfinance pandas
-      - run: python prix_direct.py
       - name: Publier prix.json sur la branche prix
+        env:
+          JETON: ${{ github.token }}
+          EVENEMENT: ${{ github.event_name }}
         run: |
-          mkdir ../pub && cp prix.json ../pub/
-          cd ../pub
-          git init -q -b prix
-          git config user.name "github-actions"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add prix.json
-          git commit -q -m "Prix $(date -u +%H:%M) UTC"
-          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" prix
+          publier() {
+            rm -f prix.json
+            python prix_direct.py || return 1
+            rm -rf ../pub && mkdir ../pub && cp prix.json ../pub/ || return 1
+            (
+              cd ../pub &&
+              git init -q -b prix &&
+              git config user.name "github-actions" &&
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com" &&
+              git add prix.json &&
+              git commit -q -m "Prix $(date -u +%H:%M) UTC" &&
+              git push -q --force "https://x-access-token:${JETON}@github.com/${GITHUB_REPOSITORY}.git" prix
+            )
+          }
+          if [ "$EVENEMENT" != "schedule" ]; then publier; exit; fi
+          fin=$(( $(date +%s) + 19800 ))
+          bourse=$(date -u -d "today 21:20" +%s)
+          if [ "$bourse" -lt "$fin" ]; then fin=$bourse; fi
+          reussis=0
+          while true; do
+            if publier; then reussis=$((reussis + 1)); else echo "Passage raté, nouvel essai dans 10 minutes."; fi
+            if [ $(( $(date +%s) + 600 )) -gt "$fin" ]; then break; fi
+            sleep 600
+          done
+          echo "$reussis publication(s) réussie(s)"
+          [ "$reussis" -gt 0 ]
