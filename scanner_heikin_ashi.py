@@ -1895,8 +1895,9 @@ function detailRes(q){
       var te=fin("fin_baisse_e",!m200?"Écarté : la MM200 n\'est pas haussière":!s200?"Écarté : le cours est sous la MM200":!vB?"Écarté : pas de doji hebdomadaire":!bB?"Écarté : doji hebdo, mais moins de 2 semaines rouges avant":"");
       var td=base?fin("fin_baisse_d",!m200?"Écarté : la MM200 n\'est pas haussière":!s200?"Écarté : le cours est sous la MM200":""):'<small>Pas un signal de la méthode</small>';
       var tf=base?fin("test_f",!rouge?"Écarté : pas de bougie rouge juste avant le doji":""):'<small>Pas un signal de la méthode</small>';
-      return '<tr><td><b>'+fd(d)+'</b><br><small>stop à '+nf(sp,1)+' % sous le cours</small></td>'+cel+'<td>'+tc+'</td><td>'+td+'</td><td>'+te+'</td><td>'+tf+'</td></tr>'}).join("");
-    return '<div class="carte stat" style="margin-top:12px"><h3>'+esc(NOM(c))+' <span class="tick">'+esc(TICK(c))+'</span></h3><div class="tw"><table><tr><th>Doji journalier</th><th>Règles officielles</th><th>Test A (doji hebdo ≤ 10 %)</th><th>Test B (doji hebdo ≤ 20 %)</th><th>Test C (MM200 haussière, sans repli sous la MM50)</th><th>Test D (officiel avec MM200)</th><th>Test E (cours au-dessus de la MM200 haussière)</th><th>Test F (bougie rouge juste avant le doji)</th></tr>'+rows+'</table></div></div>'}).join("")+(m.length>3?'<p class="aide">Précise ta recherche : '+m.length+' actions correspondent.</p>':"");
+      var tg=base?fin("test_g",""):'<small>Pas un signal de la méthode</small>';
+      return '<tr><td><b>'+fd(d)+'</b><br><small>stop à '+nf(sp,1)+' % sous le cours</small></td>'+cel+'<td>'+tc+'</td><td>'+td+'</td><td>'+te+'</td><td>'+tf+'</td><td>'+tg+'</td></tr>'}).join("");
+    return '<div class="carte stat" style="margin-top:12px"><h3>'+esc(NOM(c))+' <span class="tick">'+esc(TICK(c))+'</span></h3><div class="tw"><table><tr><th>Doji journalier</th><th>Règles officielles</th><th>Test A (doji hebdo ≤ 10 %)</th><th>Test B (doji hebdo ≤ 20 %)</th><th>Test C (MM200 haussière, sans repli sous la MM50)</th><th>Test D (officiel avec MM200)</th><th>Test E (cours au-dessus de la MM200 haussière)</th><th>Test F (bougie rouge juste avant le doji)</th><th>Test G (sans bougie rouge exigée)</th></tr>'+rows+'</table></div></div>'}).join("")+(m.length>3?'<p class="aide">Précise ta recherche : '+m.length+' actions correspondent.</p>':"");
 }
 function blocDetail(){
   var G=D.diag;if(!G)return "";
@@ -2783,6 +2784,9 @@ VARIANTES_SIM = [
     ("test_f", "Test F : les conditions des alertes, avec une bougie rouge juste avant le doji",
      "Les quatre conditions des alertes d'achat : tendance haussière de 6 semaines avant le repli (cours au-dessus de la MM50 au moins 80 % des séances, MM50 qui monte), repli sous la MM50 depuis 15 séances au maximum, doji journalier (corps ≤ 10 %), et bougie Heikin Ashi rouge juste avant ce doji. Comme les tests A à E, sans le filtre des 6 mois. Même gestion que les autres : stop ≥ 2 %, taille 15 %, sortie sur doji rouge.",
      dict(REGLES_OFFICIELLES, tendance_longue=False, bougie_rouge=True)),
+    ("test_g", "Test G : l'ancienne règle des alertes, sans bougie rouge exigée",
+     "Exactement le test F, sans la bougie rouge juste avant le doji : c'est la règle des alertes d'achat jusqu'au 30/12/2026. Un seul changement par rapport au test F, pour voir ce que la bougie rouge apporte.",
+     dict(REGLES_OFFICIELLES, tendance_longue=False)),
 ]
 
 
