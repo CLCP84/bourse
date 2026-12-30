@@ -1874,10 +1874,11 @@ function analyseSim(Sm){
 }
 
 function blocResume(Sm){
-  var v=Sm.resume;if(!v)return "";
-  return '<section><h2>Résultat des règles officielles</h2><p class="aide" style="margin:0 0 10px">« Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise.</p>'+
+  var v=Sm.resume,A=ESS()?D.test_a:null;if(!v)return "";
+  var ligne=function(nom,v){return '<tr><td><b>'+nom+'</b></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'};
+  return '<section><h2>'+(A?'Règles officielles et test A':'Résultat des règles officielles')+'</h2><p class="aide" style="margin:0 0 10px">« Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise.</p>'+(A?'<p class="aide" style="margin:0 0 10px"><b>Test A :</b> mêmes signaux d\'achat et même stop, mais il vend le lendemain d\'un doji (rouge ou vert), en séance, si le cours touche le plus bas de ce doji. Le doji du signal d\'achat ne compte pas. Le reste de la page suit les règles officielles.</p>':'')+
     '<div class="carte stat"><div class="tw"><table><tr><th>Règles</th><th>Rendement</th><th>Sans les 3 meilleurs</th><th>Dont positions ouvertes</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
-    '<tr><td><b>Règles officielles 2027</b></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr></table></div></div></section>';
+    ligne('Règles officielles 2027',v)+(A?ligne('Test A : vente au bas du doji',A):'')+'</table></div></div></section>';
 }
 function detailRes(q){
   var G=D.diag||{},E=D.essai,achats=E?E.trades.concat(E.ouvertes):[],t=String(q||"").trim().toLowerCase();
@@ -2402,6 +2403,9 @@ TENDANCE_LONGUE_SEANCES = 126   # 6 mois de bourse
 TENDANCE_LONGUE_PART = 0.70      # part minimale des séances au-dessus de la MM50 sur ces 6 mois
 # RÈGLES OFFICIELLES 2027 (validées par l'utilisateur le 25/12/2026, figées jusqu'à la revue du 30/06/2027)
 REGLES_OFFICIELLES = {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "toujours", "duree_max": 60, "tendance_longue": True}
+# TEST A (demandé le 30/12/2026, « Essai sur le passé » seulement) : mêmes achats et même stop, mais vente le lendemain d'un doji
+# de n'importe quelle couleur, en séance, si le cours touche le plus bas de ce doji (remplace doji rouge puis bougie rouge)
+TEST_A = dict(REGLES_OFFICIELLES, sortie_signal="bas_doji")
 SEANCES_VENTE = 130          # séances gardées dans la page pour signaler les ventes officielles
 REVUE_TRADES_MIN = 40        # nombre de trades clos à atteindre pour la revue du 30 juin 2027
 PARAMS_SIM = {"capital": CAPITAL_SIM, "paliers": [[None if b == float("inf") else b, p] for b, p in PALIERS_SIM], "perte_max": PERTE_MAX_SIM,
@@ -2572,6 +2576,8 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
                     sor = (o, "stop")
                 elif p.get("vendre"):
                     sor = (o, "signal")                               # signal de vente de la veille : vente à l'ouverture
+                elif p.get("bas_doji") and l <= p["bas_doji"]:
+                    sor = (min(o, p["bas_doji"]), "bas du doji")      # test A : plus bas du doji de la veille touché (toujours au-dessus du stop)
                 elif l <= p["stop"]:
                     sor = (p["stop"], "stop")
                 elif not sortie_sig and o >= p["obj"]:
@@ -2591,6 +2597,8 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
                                    "fe": round(p["fx"], 5), "fs": round(f, 5), "tp": round(p["tp"], 1), "r": round(p["r"], 2), "motif": sor[1], "pct": round(pnl / (cout + p["fr"]) * 100, 2), "eur": round(pnl, 2),
                                    "j": int(p["n"])})
                     del pos[code]
+                elif sortie_sig == "bas_doji":
+                    p["bas_doji"] = l if bool(analyses[code].doji.loc[d]) else None      # niveau valable à la séance suivante seulement
                 elif sortie_sig:
                     ha = analyses[code]
                     i = ha.index.get_loc(d)
@@ -2769,6 +2777,17 @@ def simulation(donnees, analyses, taux, demo, essai=False):
         return None
 
 
+def resume_test_a(donnees, analyses, taux, demo):
+    """Bilan du test A sur la période d'essai, affiché à côté des règles officielles."""
+    try:
+        r = resume_sim(simuler(donnees, analyses, taux, demo, ESSAI_DEMO if demo else ESSAI_DEBUT, TEST_A))
+        DIAG["test_a_trades"] = r["n"]
+        return r
+    except Exception as e:
+        DIAG["test_a_erreur"] = f"{type(e).__name__}: {e}"[:160]
+        return None
+
+
 DEBUT_DEMO = (dt.date.today() - dt.timedelta(days=200)).isoformat()
 ESSAI_DEMO = (dt.date.today() - dt.timedelta(days=100)).isoformat()      # en démonstration : démarre il y a 200 jours
 
@@ -2868,7 +2887,7 @@ def construire_donnees(donnees, zones, demo, taux=None):
     DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
     return {"ventes": ventes, "seances": seances, "duree_vente": REGLES_OFFICIELLES["duree_max"], "evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
-            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "diag": diagnostic_essai(donnees, analyses, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
+            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "test_a": resume_test_a(donnees, analyses, taux, demo), "diag": diagnostic_essai(donnees, analyses, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
@@ -2912,6 +2931,10 @@ def main():
         print("VERIFICATION : essai sur le passé en erreur : " + DIAG["essai_erreur"])
     elif "essai_trades" in DIAG:
         print(f"VERIFICATION : essai sur le passé depuis {ESSAI_DEBUT} : {DIAG['essai_trades']} trade(s) clos, {DIAG['essai_ouvertes']} position(s) ouverte(s)")
+    if "test_a_erreur" in DIAG:
+        print("VERIFICATION : test A en erreur : " + DIAG["test_a_erreur"])
+    elif "test_a_trades" in DIAG:
+        print(f"VERIFICATION : test A depuis {ESSAI_DEBUT} : {DIAG['test_a_trades']} trade(s) clos")
     if "diag_erreur" in DIAG:
         print("VERIFICATION : détail par action en erreur : " + DIAG["diag_erreur"])
     print(f"VERIFICATION : date du serveur (UTC) {dt.datetime.now(dt.timezone.utc):%d/%m/%Y %H:%M}")
