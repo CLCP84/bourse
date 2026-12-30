@@ -1179,6 +1179,7 @@ function actualiser(auto){
       LIVE.busy=false;LIVE.n=codes.length;LIVE.ok=ok;LIVE.gen=j.genere||null;
       if(ok>0)LIVE.t=Date.now();
       LIVE.err=ok===0?"Aucune de tes actions n'est dans le fichier des cours.":(ok<codes.length?(codes.length-ok)+" action(s) absente(s) du fichier : leur cours reste celui de la dernière clôture.":null);
+      relancerCours();
       render();
     })
     .catch(function(e){
@@ -1189,13 +1190,31 @@ function actualiser(auto){
       render();
     });
 }
+/* cours trop vieux pendant la Bourse : la page relance « Prix en direct » avec la clé GitHub de cet appareil, 10 minutes au moins entre deux relances */
+function bourseOuverte(){
+  try{var o={};new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Paris",weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).forEach(function(x){o[x.type]=x.value});
+    var m=o.hour*60+ +o.minute;return o.weekday!=="Sat"&&o.weekday!=="Sun"&&m>=545&&m<=1330}catch(e){return false}      /* 9 h 05 à 22 h 10 */
+}
+function relire(){[60,120,180,300].forEach(function(s){setTimeout(function(){if(LIVE.relance)actualiser(true)},s*1000)})}
+function relancerCours(){
+  var K="relance_prix_ha",cle=cleGH(),n=Date.now();
+  if(LIVE.relance&&LIVE.gen*1000>LIVE.relance)LIVE.relance=null;                  /* les nouveaux cours sont arrivés */
+  if(!cle||!LIVE.gen||n/1000-LIVE.gen<1200||!bourseOuverte())return;
+  var av=+lireLS(K)||0;
+  if(n-av<600000){if(!LIVE.relance&&LIVE.gen*1000<av){LIVE.relance=av;relire()}return}      /* page rechargée pendant l'attente */
+  if(ENVOI.busy||texteAlertes()!==lireLS(CLE_AL))return;                          /* l'envoi de la liste relance déjà */
+  try{localStorage.setItem(K,String(n))}catch(e){return}
+  LIVE.relance=n;
+  gh(cle,"POST","workflows/prix.yml/dispatches",{ref:"main"}).then(relire,function(e){LIVE.relance=null;try{localStorage.removeItem(K)}catch(x){}if(/^http 40[134]$/.test(String(e&&e.message)))ENVOI.err=erreurGH(e);dessiner()});
+}
 function etatLive(){
   if(LIVE.busy)return '<div class="sous">Actualisation des cours en cours…</div>';
   var h='';
   if(LIVE.t&&LIVE.gen){
     var age=Math.max(0,Math.round((Date.now()/1000-LIVE.gen)/60));
     h+='<div class="sous">Cours publiés à '+hm(LIVE.gen)+' (il y a '+(age>=120?Math.round(age/60)+" h":age+" min")+'), '+LIVE.ok+'/'+LIVE.n+' action(s)'+(LIVE.fx?", taux EUR/USD à jour":"")+'. Relus à chaque ouverture de la page.</div>';
-    if(age>180)h+='<div class="sous">Ces cours datent de plus de 3 heures : la Bourse est fermée ou GitHub a pris du retard.</div>';
+    if(LIVE.relance)h+='<div class="sous" role="status">Ces cours sont trop vieux : GitHub est relancé, les nouveaux arrivent dans 1 à 5 minutes.</div>';
+    else if(age>180)h+='<div class="sous">Ces cours datent de plus de 3 heures : la Bourse est fermée ou GitHub a pris du retard.</div>';
   }else h+='<div class="sous">Valeurs en euros, calculées sur la dernière clôture.</div>';
   if(LIVE.err)h+='<div class="sous perte" role="status">'+esc(LIVE.err)+'</div>';
   return h;
