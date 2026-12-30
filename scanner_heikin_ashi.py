@@ -718,7 +718,23 @@ def analyser(df):
     ha["signal"] = ha.repli & ha.doji
     ha["alerte"] = ha.signal & tendance_6_mois(df, mm50)
     ha["rouge_avant"] = ha.signal & (ha.c < ha.o).shift(1, fill_value=False)
+    rouge = ha.c < ha.o
+    ha["vente"] = rouge & (ha.doji & rouge).shift(1, fill_value=False)    # doji rouge puis bougie rouge
     return ha
+
+
+def vente_officielle(a, achat):
+    """Vente selon les règles officielles 2027, pour une action achetée le jour `achat` (hors stop) : (motif, séance du signal,
+    nombre de séances détenues), ou None. « signal » : doji rouge, le jour de l'achat ou après, puis bougie rouge : vente à
+    l'ouverture suivante. « durée » : la prochaine séance est la dernière permise, vente à sa clôture."""
+    b = a[a.index >= pd.Timestamp(achat)]
+    n, limite = len(b), REGLES_OFFICIELLES["duree_max"] - 1
+    v = np.flatnonzero(b.vente.values[1:limite]) + 1          # la première séance ne compte pas : son doji précède l'achat
+    if len(v):
+        return "signal", b.index[v[0]], n
+    if n >= limite:
+        return "durée", b.index[limite - 1], n
+    return None
 
 
 def niveaux(cours, plus_bas, mm50):
@@ -1207,6 +1223,23 @@ function alerteStop(){
   return '<div class="alerte-stop" role="alert"><div><b>Stop atteint sur '+l.length+' action'+(l.length>1?"s":"")+'</b><ul>'+l.map(function(r){
     var p=r.p,v=r.v,d=" "+p.dev;
     return '<li>'+esc(p.nom||NOM(p.code))+' : stop '+nf(p.stop)+d+', '+(v.nat<=p.stop?"cours "+nf(v.nat)+d:"plus bas de la séance "+nf(basStop(p))+d+", cours remonté à "+nf(v.nat)+d)+(v.date?" ("+esc(v.date)+")":"")+'</li>'}).join("")+
+    '</ul></div>'+(S.tab==="portefeuille"?"":'<button type="button" class="btn petit pri" data-act="aller" data-t="portefeuille">Voir mes positions</button>')+'</div>';
+}
+/* vente selon les règles officielles 2027 (hors stop) : doji rouge, le jour de l'achat ou après, puis bougie rouge ; ou durée maximale. Même calcul que vente_officielle() */
+function venteOff(p){
+  if(!p.date||!D.ventes)return null;
+  var js=(D.seances[dev(p.code)]||[]).filter(function(d){return d>=p.date}),n=js.length,fin=D.duree_vente-1;
+  if(!cours(p.code))return null;
+  var v=(D.ventes[p.code]||[]).filter(function(x){return x[0]>=p.date})[0];
+  if(v&&n<130&&js.indexOf(v[1])<fin)return "doji rouge puis bougie rouge le "+fd(v[1])+" : vendre à l'ouverture suivante";
+  if(n>=fin)return n===fin?"la prochaine séance est la "+D.duree_vente+"e : vendre à sa clôture":"gardée depuis "+(n>=130?"130 séances ou plus":n+" séances")+" (maximum "+D.duree_vente+") : à vendre";
+  return null;
+}
+function alerteVente(){
+  var l=P.positions.map(function(p){return {p:p,m:venteOff(p)}}).filter(function(r){return r.m});
+  if(!l.length)return "";
+  return '<div class="alerte-stop" role="alert"><div><b>Vente à faire selon les règles 2027 : '+l.length+' action'+(l.length>1?"s":"")+'</b><ul>'+l.map(function(r){
+    return '<li>'+esc(r.p.nom||NOM(r.p.code))+' : '+esc(r.m)+'</li>'}).join("")+
     '</ul></div>'+(S.tab==="portefeuille"?"":'<button type="button" class="btn petit pri" data-act="aller" data-t="portefeuille">Voir mes positions</button>')+'</div>';
 }
 function totaux(){
@@ -2002,7 +2035,7 @@ function chrome(){
 function marquerNav(){$$("[data-act=aller]").forEach(function(b){if(b.getAttribute("data-t")===S.tab)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})}
 function render(){
   AFTER.length=0;gid=0;
-  $("#vue").innerHTML=alerteStop()+VUES[S.tab]();
+  $("#vue").innerHTML=alerteStop()+alerteVente()+VUES[S.tab]();
   marquerNav();AFTER.forEach(function(f){f()});AFTER.length=0;
   var q=$("#q");if(q)q.addEventListener("input",function(){S.q=q.value;listes()});
 }
@@ -2178,7 +2211,7 @@ function formAlertes(){
   var g="https://github.com/"+DEPOT,cle=cleGH(),lien=function(u,t){return '<a class="lien" href="'+u+'" target="_blank" rel="noopener">'+t+'</a>'};
   var nk="https://github.com/settings/personal-access-tokens/new?name=Alertes%20bourse&description=Alertes%20iPhone%20du%20tableau%20de%20bord&expires_in=365&actions=write&secrets=write";
   var sans=P.positions.filter(function(p){return p.stop==null}).length;
-  var h='<h2>Alertes iPhone</h2><p class="aide" style="margin:0">Une notification quand un stop est atteint, même page fermée.</p>';
+  var h='<h2>Alertes iPhone</h2><p class="aide" style="margin:0">Une notification quand un stop est atteint, ou le matin quand les règles 2027 demandent de vendre, même page fermée.</p>';
   if(cle){
     h+='<p>'+(ENVOI.err?'<span class="perte">Dernier envoi raté : '+esc(ENVOI.err)+'</span>':(texteAlertes()===lireLS(CLE_AL)?"<b>Envoi automatique actif.</b> La liste est à jour.":"<b>Envoi automatique actif.</b> Envoi en cours…"))+'</p><p class="aide">Chaque achat, vente ou changement de stop fait sur cet appareil est envoyé tout seul.</p>';
   }
@@ -2408,6 +2441,7 @@ MM200_PENTE_SEANCES = 20        # la MM200 est dite haussière si elle est plus 
 TENDANCE_LONGUE_PART = 0.70      # part minimale des séances au-dessus de la MM50 sur ces 6 mois
 # RÈGLES OFFICIELLES 2027 (validées par l'utilisateur le 25/12/2026, figées jusqu'à la revue du 30/06/2027)
 REGLES_OFFICIELLES = {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "toujours", "duree_max": 60, "tendance_longue": True}
+SEANCES_VENTE = 130          # séances gardées dans la page pour signaler les ventes officielles
 REVUE_TRADES_MIN = 40        # nombre de trades clos à atteindre pour la revue du 30 juin 2027
 PARAMS_SIM = {"capital": CAPITAL_SIM, "paliers": [[None if b == float("inf") else b, p] for b, p in PALIERS_SIM], "perte_max": PERTE_MAX_SIM,
               "frais": FRAIS_SIM, "duree": DUREE_MAX_SIM}
@@ -2733,8 +2767,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
                 elif sortie_sig:
                     ha = analyses[code]
                     i = ha.index.get_loc(d)
-                    if i >= 1 and ha.index[i - 1] >= p["d"] and bool(ha.doji.iloc[i - 1]) and ha.c.iloc[i - 1] < ha.o.iloc[i - 1] \
-                            and ha.c.iloc[i] < ha.o.iloc[i]:
+                    if i >= 1 and ha.index[i - 1] >= p["d"] and bool(ha.vente.iloc[i]):
                         if sortie_sig == "toujours" or p.get("arme"):
                             p["vendre"] = True                        # doji rouge puis bougie rouge : vente à l'ouverture suivante
         # mise à jour des derniers cours pour la valorisation
@@ -3051,6 +3084,15 @@ def construire_donnees(donnees, zones, demo, taux=None):
         else:
             repli.append(fiche)
     codes_signal = {s["c"] for s in signaux}
+    # ventes selon les règles officielles, pour toutes les actions (la page ne garde que celles du portefeuille) : [jour du doji, jour du signal]
+    ventes, seances = {}, {}
+    for marche, codes in (("€", [c for c in donnees if devise(c) == "€"]), ("$", [c for c in donnees if devise(c) == "$"])):
+        seances[marche] = [f"{d:%Y-%m-%d}" for d in sorted({d for c in codes for d in donnees[c].index[-SEANCES_VENTE:]})[-SEANCES_VENTE:]]
+    for code, a in analyses.items():
+        i = np.flatnonzero(a.vente.values)
+        i = i[i >= max(1, len(a) - SEANCES_VENTE)]
+        if len(i):
+            ventes[code] = [[f"{a.index[k - 1]:%Y-%m-%d}", f"{a.index[k]:%Y-%m-%d}"] for k in i]
     top = [{"c": c, "cours": _num(cl, 2), "perf": _num(p, 2), "date": f"{d:%d/%m}", "sig": c in codes_signal}
            for c, z, cl, p, d in classement_hausses(donnees, zones)]
     derniere = max(df.index[-1] for df in donnees.values())
@@ -3058,7 +3100,7 @@ def construire_donnees(donnees, zones, demo, taux=None):
     ordre = list(dict.fromkeys(prioritaires + sorted(donnees)))
     evt, evt_n = evenements(ordre, demo)
     DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
-    return {"evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
+    return {"ventes": ventes, "seances": seances, "duree_vente": REGLES_OFFICIELLES["duree_max"], "evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
             "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "variantes": variantes(donnees, analyses, taux, demo), "diag": diagnostic_essai(donnees, analyses, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
