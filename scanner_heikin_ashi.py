@@ -1872,7 +1872,7 @@ function detailRes(q){
   return m.slice(0,3).map(function(c){
     var u=c.slice(-3)===".PA"?" €":" $";
     var rows=G[c].map(function(l){
-      var d=l[0],sp=l[1],t6=l[2],m2=l[3],vA=l[4],bA=l[5],vB=l[6],bB=l[7],ne=l[8],m200=l[9],cC=l[10],rC=l[11],cP=l[12],rP=l[13],base=l[14],ec=l[15],js=l[16],pj=l[17],mh=l[18],s200=l[19];
+      var d=l[0],sp=l[1],t6=l[2],m2=l[3],vA=l[4],bA=l[5],vB=l[6],bB=l[7],ne=l[8],m200=l[9],cC=l[10],rC=l[11],cP=l[12],rP=l[13],base=l[14],ec=l[15],js=l[16],pj=l[17],mh=l[18],s200=l[19],rouge=l[20];
       var det='<br><small>Bougie hebdo (Heikin Ashi) : semaine en cours, corps '+(cC==null?"—":cC+" %")+', '+rC+' semaine(s) rouge(s) avant ; semaine précédente, corps '+(cP==null?"—":cP+" %")+', '+rP+' semaine(s) rouge(s) avant.</small>';
       var fin=function(id,raison){
         if(!raison&&sp<2)raison="Écarté probablement : stop à "+nf(sp,1)+" % du cours, minimum 2 %";
@@ -1894,8 +1894,9 @@ function detailRes(q){
       var tc=fin("fin_baisse_c",!m200?"Écarté : la MM200 n\'est pas haussière":!vB?"Écarté : pas de doji hebdomadaire":!bB?"Écarté : doji hebdo, mais moins de 2 semaines rouges avant":"");
       var te=fin("fin_baisse_e",!m200?"Écarté : la MM200 n\'est pas haussière":!s200?"Écarté : le cours est sous la MM200":!vB?"Écarté : pas de doji hebdomadaire":!bB?"Écarté : doji hebdo, mais moins de 2 semaines rouges avant":"");
       var td=base?fin("fin_baisse_d",!m200?"Écarté : la MM200 n\'est pas haussière":!s200?"Écarté : le cours est sous la MM200":""):'<small>Pas un signal de la méthode</small>';
-      return '<tr><td><b>'+fd(d)+'</b><br><small>stop à '+nf(sp,1)+' % sous le cours</small></td>'+cel+'<td>'+tc+'</td><td>'+td+'</td><td>'+te+'</td></tr>'}).join("");
-    return '<div class="carte stat" style="margin-top:12px"><h3>'+esc(NOM(c))+' <span class="tick">'+esc(TICK(c))+'</span></h3><div class="tw"><table><tr><th>Doji journalier</th><th>Règles officielles</th><th>Test A (doji hebdo ≤ 10 %)</th><th>Test B (doji hebdo ≤ 20 %)</th><th>Test C (MM200 haussière, sans repli sous la MM50)</th><th>Test D (officiel avec MM200)</th><th>Test E (cours au-dessus de la MM200 haussière)</th></tr>'+rows+'</table></div></div>'}).join("")+(m.length>3?'<p class="aide">Précise ta recherche : '+m.length+' actions correspondent.</p>':"");
+      var tf=base?fin("test_f",!rouge?"Écarté : pas de bougie rouge juste avant le doji":""):'<small>Pas un signal de la méthode</small>';
+      return '<tr><td><b>'+fd(d)+'</b><br><small>stop à '+nf(sp,1)+' % sous le cours</small></td>'+cel+'<td>'+tc+'</td><td>'+td+'</td><td>'+te+'</td><td>'+tf+'</td></tr>'}).join("");
+    return '<div class="carte stat" style="margin-top:12px"><h3>'+esc(NOM(c))+' <span class="tick">'+esc(TICK(c))+'</span></h3><div class="tw"><table><tr><th>Doji journalier</th><th>Règles officielles</th><th>Test A (doji hebdo ≤ 10 %)</th><th>Test B (doji hebdo ≤ 20 %)</th><th>Test C (MM200 haussière, sans repli sous la MM50)</th><th>Test D (officiel avec MM200)</th><th>Test E (cours au-dessus de la MM200 haussière)</th><th>Test F (bougie rouge juste avant le doji)</th></tr>'+rows+'</table></div></div>'}).join("")+(m.length>3?'<p class="aide">Précise ta recherche : '+m.length+' actions correspondent.</p>':"");
 }
 function blocDetail(){
   var G=D.diag;if(!G)return "";
@@ -2545,6 +2546,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     mm200 = bool(opts.get("mm200_haussiere"))
     sur_mm200 = bool(opts.get("au_dessus_mm200"))
     sans_repli = bool(opts.get("sans_repli"))
+    bougie_rouge = bool(opts.get("bougie_rouge"))
     fb_seuil = float(opts.get("hebdo_seuil") or SEUIL_DOJI)
     entonnoir = {"signaux": 0, "mensuel": 0, "doji_hebdo": 0, "baisses": 0, "tendance": "MM200" if mm200 else "mensuelle"}
     debut = pd.Timestamp(debut or DEBUT_SIM)
@@ -2581,7 +2583,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
         if sans_repli:      # test : tous les doji journaliers, sans exiger d'être sous la MM50 (ni repli, ni tendance avant le repli)
             sel = a.index[(a.doji.values) & (a.index >= depart_signaux) & a.mm50.notna().values]
         else:
-            sel = a.index[(a.signal.values) & (a.index >= depart_signaux)]
+            sel = a.index[((a.alerte if bougie_rouge else a.signal).values) & (a.index >= depart_signaux)]
         if tend_longue and len(sel):
             # tendance haussière sur 6 mois (126 séances) : MM50 plus haute qu'il y a 6 mois et cours au-dessus de la MM50 au moins 70 % du temps
             part = (df.Close > a.mm50).astype(float).rolling(TENDANCE_LONGUE_SEANCES).mean()
@@ -2778,6 +2780,9 @@ VARIANTES_SIM = [
     ("fin_baisse_e", "Test E : tendance de fond (cours au-dessus d'une MM200 haussière) + fin de baisse hebdomadaire + doji journalier",
      "Version cohérente de tes idées : l'action est en tendance de fond haussière (cours au-dessus de sa MM200, et MM200 plus haute qu'il y a 20 séances), une bougie hebdomadaire doji (≤ 20 %) termine au moins 2 semaines rouges, et un doji journalier confirme. Aucune règle de position par rapport à la MM50. Même gestion que les autres : stop ≥ 2 %, taille 15 %, sortie sur doji rouge.",
      dict(REGLES_OFFICIELLES, tendance_longue=False, mm200_haussiere=True, au_dessus_mm200=True, fin_baisse_hebdo=2, hebdo_seuil=0.20, sans_repli=True)),
+    ("test_f", "Test F : les conditions des alertes, avec une bougie rouge juste avant le doji",
+     "Les quatre conditions des alertes d'achat : tendance haussière de 6 semaines avant le repli (cours au-dessus de la MM50 au moins 80 % des séances, MM50 qui monte), repli sous la MM50 depuis 15 séances au maximum, doji journalier (corps ≤ 10 %), et bougie Heikin Ashi rouge juste avant ce doji. Comme les tests A à E, sans le filtre des 6 mois. Même gestion que les autres : stop ≥ 2 %, taille 15 %, sortie sur doji rouge.",
+     dict(REGLES_OFFICIELLES, tendance_longue=False, bougie_rouge=True)),
 ]
 
 
@@ -2989,7 +2994,7 @@ def diagnostic_essai(donnees, analyses, demo):
                     mh = int(bool(a.mm50.iloc[av] > a.mm50.iloc[av - n_tend])) if av - n_tend >= 0 else 0
                 lignes.append([a.index[i].strftime("%Y-%m-%d"), round((cl_ - n["stop"]) / cl_ * 100, 2), int(bool(t6.iloc[i])),
                                int(_mensuel_haussier(mo, i, 2)), int(vua), int(bsa), int(vub), int(bsb), ne, int(bool(m200_ok.iloc[i]))]
-                              + list(_hebdo_corps(df, hb, i)) + [int(base), ecart, j, pj, mh, int(bool(cl_ > float(m200.iloc[i])) if m200.iloc[i] == m200.iloc[i] else 0)])
+                              + list(_hebdo_corps(df, hb, i)) + [int(base), ecart, j, pj, mh, int(bool(cl_ > float(m200.iloc[i])) if m200.iloc[i] == m200.iloc[i] else 0), int(bool(a.alerte.iloc[i]))])
             sortie[code] = lignes
         return sortie
     except Exception as e:
