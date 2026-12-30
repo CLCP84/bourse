@@ -687,8 +687,7 @@ def analyser(df):
     1) tendance haussière pendant plusieurs semaines (cours au-dessus de la MM50, MM50 qui monte) ;
     2) puis le cours repasse sous la MM50 (repli) ;
     3) signal = bougie Heikin Ashi doji pendant ce repli ;
-    4) alerte = signal + tendance haussière sur 6 mois : conditions d'achat des règles officielles 2027 (alertes, page, simulateur) ;
-    5) rouge_avant = signal dont la bougie Heikin Ashi juste avant est rouge (test F seulement)."""
+    4) alerte = signal + tendance haussière sur 6 mois : conditions d'achat des règles officielles 2027 (alertes, page, simulateur)."""
     n_tend = SEMAINES_TENDANCE * 5
     ha = heikin_ashi(df)
     amplitude = ha.h - ha.l
@@ -717,7 +716,6 @@ def analyser(df):
     ha["repli"] = sous & (jours <= DUREE_MAX_REPLI) & tendance_avant
     ha["signal"] = ha.repli & ha.doji
     ha["alerte"] = ha.signal & tendance_6_mois(df, mm50)
-    ha["rouge_avant"] = ha.signal & (ha.c < ha.o).shift(1, fill_value=False)
     rouge = ha.c < ha.o
     ha["vente"] = rouge & (ha.doji & rouge).shift(1, fill_value=False)    # doji rouge puis bougie rouge
     return ha
@@ -1080,8 +1078,6 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .stat table small{color:var(--ink2)}
 
 .graph .pt-c{fill:var(--ink2);stroke:var(--surface);stroke-width:1.5}
-.stat tr.off td{background:color-mix(in srgb,var(--accent) 9%,transparent)}
-.stat tr.off td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 """
 
 JS = r"""(function(){
@@ -1877,74 +1873,40 @@ function analyseSim(Sm){
   return h+'</section>';
 }
 
-var COUL_VAR=["#8a94a6","#2563eb","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d","#a16207","#0f766e"];
-function chartVar(V,Sm){
-  var id="g"+(++gid),W=chartW(),H=240,L=50,R=14,T=14,B=30;
-  var t0=new Date(Sm.debut+"T00:00:00Z").getTime(),t1=t0+(ESS()?Math.max(100*864e5,(new Date(Sm.derniere+"T00:00:00Z").getTime()-t0)*1.08):365*864e5);
-  var all=[];V.forEach(function(v){v.courbe.forEach(function(p){all.push(p[1])})});
-  var lo=Math.min(0,Math.min.apply(null,all)),hi=Math.max(0,Math.max.apply(null,all)),pad=(hi-lo)*.1||1;lo=lo<0?lo-pad:lo;hi+=pad;
-  var X=function(t){return L+(t-t0)/(t1-t0)*(W-L-R)},Y=function(v){return T+(hi-v)/(hi-lo)*(H-T-B)};
-  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Rendement cumulé de chaque variante">';
-  ticks(lo,hi,4).forEach(function(v){s+='<line class="'+(v===0?"base":"grid")+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+nf(v,0)+' %</text>'});
-  var ini=["J","F","M","A","M","J","J","A","S","O","N","D"],d0=new Date(t0);
-  for(var i=0;i<12;i++){var tm=Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth()+i,1),mm=new Date(tm).getUTCMonth();if(tm>=t0&&tm<t1)s+='<text x="'+X(tm+15*864e5).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+ini[mm]+'</text>'}
-  V.forEach(function(v,k){var pts=[[Sm.debut,0]].concat(v.courbe);
-    s+='<path fill="none" stroke="'+COUL_VAR[k%COUL_VAR.length]+'" stroke-width="'+(k===0?2.4:1.8)+'"'+(k===0?' stroke-dasharray="5 3"':'')+' stroke-linejoin="round" d="'+pts.map(function(p,i){return (i?"L":"M")+X(new Date(p[0]+"T00:00:00Z").getTime()).toFixed(1)+","+Y(p[1]).toFixed(1)}).join("")+'"/>';
-    var q=pts[pts.length-1];s+='<circle r="4" fill="'+COUL_VAR[k%COUL_VAR.length]+'" cx="'+X(new Date(q[0]+"T00:00:00Z").getTime()).toFixed(1)+'" cy="'+Y(q[1]).toFixed(1)+'" data-tip="'+esc(v.nom+" · "+pc(q[1],2))+'"/>'});
-  s+='</svg>';
-  AFTER.push(function(){var g=$("#"+id);if(!g)return;function mv(e){var el=e.target.closest("[data-tip]");if(el)showTip(e,el.getAttribute("data-tip"));else hideTip()}
-    g.addEventListener("pointermove",mv);g.addEventListener("pointerdown",mv);g.addEventListener("pointerleave",hideTip)});
-  return '<div class="graph" id="'+id+'">'+s+'</div>';
-}
-function blocVariantes(Sm){
-  var V=D.variantes&&D.variantes[ESS()?"essai":"officiel"];if(!V||!V.length)return "";
-  var h='<section><h2>Comparer des variantes de règles</h2><p class="aide" style="margin:0 0 10px">Les mêmes signaux, rejoués avec d\'autres règles. La ligne <b>Règles officielles 2027</b> est celle du simulateur ci-dessus ; les autres sont des témoins et ne changent rien. « Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise. Si une variante va mieux, ce n\'est pas une preuve : on peut toujours trouver une règle qui améliore le passé. Les règles officielles sont figées pour 2027 : seul le résultat réel de l\'année compte.</p><div class="carte stat">'+chartVar(V,Sm)+
-    '<div class="legende-o">'+V.map(function(v,k){return '<span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:6px;vertical-align:middle"></i>'+esc(v.nom)+'</span>'}).join("")+'</div></div>';
-  h+='<div class="carte stat"><div class="tw"><table><tr><th>Variante</th><th>Rendement</th><th>Sans les 3 meilleurs</th><th>Dont positions ouvertes</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
-    V.map(function(v,k){return '<tr'+(v.officielle?' class="off"':'')+'><td><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+COUL_VAR[k%COUL_VAR.length]+';margin-right:7px"></i><b>'+esc(v.nom)+'</b><br><small>'+esc(v.desc)+'</small>'+(v.entonnoir?'<br><small class="ent">Signaux du doji journalier : <b>'+v.entonnoir.signaux+'</b> → '+v.entonnoir.mensuel+' après la tendance '+(v.entonnoir.tendance||"mensuelle")+(v.entonnoir.doji_hebdo||v.entonnoir.baisses?' → '+v.entonnoir.doji_hebdo+' avec un doji hebdo → '+v.entonnoir.baisses+' après les semaines rouges':'')+' → <b>'+(v.n+v.ouvertes)+'</b> trade(s)</small>':'')+'</td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'}).join("")+'</table></div></div></section>';
-  return h;
+function blocResume(Sm){
+  var v=Sm.resume;if(!v)return "";
+  return '<section><h2>Résultat des règles officielles</h2><p class="aide" style="margin:0 0 10px">« Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise.</p>'+
+    '<div class="carte stat"><div class="tw"><table><tr><th>Règles</th><th>Rendement</th><th>Sans les 3 meilleurs</th><th>Dont positions ouvertes</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
+    '<tr><td><b>Règles officielles 2027</b></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr></table></div></div></section>';
 }
 function detailRes(q){
-  var G=D.diag||{},V=(D.variantes&&D.variantes.essai)||[],t=String(q||"").trim().toLowerCase();
+  var G=D.diag||{},E=D.essai,achats=E?E.trades.concat(E.ouvertes):[],t=String(q||"").trim().toLowerCase();
   if(!t)return '<p class="aide" style="margin:10px 0 0">Choisis une action dans la liste ou tape son ticker.</p>';
   var codes=Object.keys(G),ex=codes.filter(function(c){return TICK(c).toLowerCase()===t||c.toLowerCase()===t}),
       m=ex.length?ex:codes.filter(function(c){return TICK(c).toLowerCase().indexOf(t)===0||NOM(c).toLowerCase().indexOf(t)===0});
   if(!m.length)m=codes.filter(function(c){return NOM(c).toLowerCase().indexOf(t)>=0});
   if(!m.length)return '<p class="aide" style="margin:10px 0 0">Aucun doji journalier sur la période d\'essai pour « '+esc(q)+' », ou action introuvable.</p>';
-  var pris=function(id,c,ne){var v=V.filter(function(x){return x.id===id})[0];if(!v||!v.pris)return null;return v.pris.filter(function(p){return p[0]===c&&p[1]===ne})[0]||null};
   return m.slice(0,3).map(function(c){
     var u=c.slice(-3)===".PA"?" €":" $";
     var rows=G[c].map(function(l){
-      var d=l[0],sp=l[1],t6=l[2],m2=l[3],vA=l[4],bA=l[5],vB=l[6],bB=l[7],ne=l[8],m200=l[9],cC=l[10],rC=l[11],cP=l[12],rP=l[13],base=l[14],ec=l[15],js=l[16],pj=l[17],mh=l[18],s200=l[19],rouge=l[20];
-      var det='<br><small>Bougie hebdo (Heikin Ashi) : semaine en cours, corps '+(cC==null?"—":cC+" %")+', '+rC+' semaine(s) rouge(s) avant ; semaine précédente, corps '+(cP==null?"—":cP+" %")+', '+rP+' semaine(s) rouge(s) avant.</small>';
-      var fin=function(id,raison){
-        if(!raison&&sp<2)raison="Écarté probablement : stop à "+nf(sp,1)+" % du cours, minimum 2 %";
-        if(raison)return '<span class="perte">✗</span> '+esc(raison)+(/hebdo/.test(raison)?det:"");
-        var p=pris(id,c,ne);
-        return p?'<span class="gain">✓</span> <b>Acheté le '+fd(p[1])+' à '+nf(p[2],2)+u+'</b>':'<span class="gain">✓</span> Passe les filtres, mais non acheté (argent disponible, action déjà détenue ou ouverture hors niveaux)'};
-      var cel,why="";
+      var d=l[0],sp=l[1],t6=l[2],ne=l[3],base=l[4],ec=l[5],js=l[6],pj=l[7],mh=l[8],cel;
       if(base){
-        var off=fin("sortie_6m",!t6?"Écarté : pas de tendance haussière sur 6 mois":"");
-        var ta=fin("fin_baisse_a",!m2?"Écarté : les 2 derniers mois ne sont pas verts":!vA?"Écarté : pas de doji hebdomadaire":!bA?"Écarté : doji hebdo, mais moins de 2 semaines rouges avant":"");
-        var tb=fin("fin_baisse_b",!m2?"Écarté : les 2 derniers mois ne sont pas verts":!vB?"Écarté : pas de doji hebdomadaire":!bB?"Écarté : doji hebdo, mais moins de 2 semaines rouges avant":"");
-        cel='<td>'+off+'</td><td>'+ta+'</td><td>'+tb+'</td>';
+        var raison=!t6?"Écarté : pas de tendance haussière sur 6 mois":sp<2?"Écarté probablement : stop à "+nf(sp,1)+" % du cours, minimum 2 %":"",
+            p=achats.filter(function(x){return x.c===c&&x.de===ne})[0];
+        cel=raison?'<span class="perte">✗</span> '+esc(raison):
+          p?'<span class="gain">✓</span> <b>Acheté le '+fd(p.de)+' à '+nf(p.pe,2)+u+'</b>':
+          '<span class="gain">✓</span> Passe les filtres, mais non acheté (argent disponible, action déjà détenue ou ouverture hors niveaux)';
       }else{
-        why=js===0?'Le cours est au-dessus de la MM50 ('+(ec>=0?"+":"−")+nf(Math.abs(ec),1)+' %) : pas de repli.':
+        cel='<small>Pas un signal de la méthode : '+esc(js===0?'Le cours est au-dessus de la MM50 ('+(ec>=0?"+":"−")+nf(Math.abs(ec),1)+' %) : pas de repli.':
           js>15?'Sous la MM50 depuis '+js+' séances : repli trop long (maximum 15).':
-          'Sous la MM50 depuis '+js+' séance'+(js>1?"s":"")+', mais tendance avant le repli insuffisante : cours au-dessus de la MM50 pendant '+(pj==null?"—":pj+" %")+' des 30 séances précédentes (80 % requis), MM50 '+(mh?"plus haute":"pas plus haute")+' qu\'il y a 30 séances.';
-        cel='<td colspan="3"><small>Pas un signal de la méthode : '+esc(why)+'</small></td>';
+          'Sous la MM50 depuis '+js+' séance'+(js>1?"s":"")+', mais tendance avant le repli insuffisante : cours au-dessus de la MM50 pendant '+(pj==null?"—":pj+" %")+' des 30 séances précédentes (80 % requis), MM50 '+(mh?"plus haute":"pas plus haute")+' qu\'il y a 30 séances.')+'</small>';
       }
-      var tc=fin("fin_baisse_c",!m200?"Écarté : la MM200 n\'est pas haussière":!vB?"Écarté : pas de doji hebdomadaire":!bB?"Écarté : doji hebdo, mais moins de 2 semaines rouges avant":"");
-      var te=fin("fin_baisse_e",!m200?"Écarté : la MM200 n\'est pas haussière":!s200?"Écarté : le cours est sous la MM200":!vB?"Écarté : pas de doji hebdomadaire":!bB?"Écarté : doji hebdo, mais moins de 2 semaines rouges avant":"");
-      var td=base?fin("fin_baisse_d",!m200?"Écarté : la MM200 n\'est pas haussière":!s200?"Écarté : le cours est sous la MM200":""):'<small>Pas un signal de la méthode</small>';
-      var tf=base?fin("test_f",!rouge?"Écarté : pas de bougie rouge juste avant le doji":""):'<small>Pas un signal de la méthode</small>';
-      var tg=base?fin("test_g",""):'<small>Pas un signal de la méthode</small>';
-      return '<tr><td><b>'+fd(d)+'</b><br><small>stop à '+nf(sp,1)+' % sous le cours</small></td>'+cel+'<td>'+tc+'</td><td>'+td+'</td><td>'+te+'</td><td>'+tf+'</td><td>'+tg+'</td></tr>'}).join("");
-    return '<div class="carte stat" style="margin-top:12px"><h3>'+esc(NOM(c))+' <span class="tick">'+esc(TICK(c))+'</span></h3><div class="tw"><table><tr><th>Doji journalier</th><th>Règles officielles</th><th>Test A (doji hebdo ≤ 10 %)</th><th>Test B (doji hebdo ≤ 20 %)</th><th>Test C (MM200 haussière, sans repli sous la MM50)</th><th>Test D (officiel avec MM200)</th><th>Test E (cours au-dessus de la MM200 haussière)</th><th>Test F (bougie rouge juste avant le doji)</th><th>Test G (sans bougie rouge exigée)</th></tr>'+rows+'</table></div></div>'}).join("")+(m.length>3?'<p class="aide">Précise ta recherche : '+m.length+' actions correspondent.</p>':"");
+      return '<tr><td><b>'+fd(d)+'</b><br><small>stop à '+nf(sp,1)+' % sous le cours</small></td><td>'+cel+'</td></tr>'}).join("");
+    return '<div class="carte stat" style="margin-top:12px"><h3>'+esc(NOM(c))+' <span class="tick">'+esc(TICK(c))+'</span></h3><div class="tw"><table><tr><th>Doji journalier</th><th>Règles officielles</th></tr>'+rows+'</table></div></div>'}).join("")+(m.length>3?'<p class="aide">Précise ta recherche : '+m.length+' actions correspondent.</p>':"");
 }
 function blocDetail(){
   var G=D.diag;if(!G)return "";
-  var h='<section><h2>Détail du test pour une action</h2><p class="aide" style="margin:0 0 10px">Tape un ticker ou un nom (par exemple MAS ou Masco). Pour chaque doji journalier de la période, tu vois si c\'est un signal de la méthode (sinon, pourquoi non), quel filtre l\'a écarté, ou s\'il a été acheté, dans les règles officielles et dans les tests. Le stop trop proche est estimé sur le cours du signal ; le simulateur le vérifie sur le prix d\'achat réel.</p>'+
+  var h='<section><h2>Détail pour une action</h2><p class="aide" style="margin:0 0 10px">Tape un ticker ou un nom (par exemple MAS ou Masco). Pour chaque doji journalier de la période, tu vois si c\'est un signal de la méthode (sinon, pourquoi non), quel filtre l\'a écarté, ou s\'il a été acheté. Le stop trop proche est estimé sur le cours du signal ; le simulateur le vérifie sur le prix d\'achat réel.</p>'+
     '<input class="recherche" id="dq" type="search" list="dl-diag" placeholder="Ticker ou nom d\'une action" value="'+esc(S.dq||"")+'" aria-label="Action à examiner" autocomplete="off"><datalist id="dl-diag">'+Object.keys(G).sort().map(function(c){return '<option value="'+esc(TICK(c))+'">'+esc(NOM(c))+'</option>'}).join("")+'</datalist><div id="diag-res">'+detailRes(S.dq||"")+'</div></section>';
   AFTER.push(function(){var i=$("#dq");if(i)i.addEventListener("input",function(){S.dq=i.value;$("#diag-res").innerHTML=detailRes(S.dq)})});
   return h;
@@ -1988,7 +1950,7 @@ function vueSimulateur(){
     (P&&P.sortie_signal?'<li><b>Vente :</b> l\'objectif (MM50) ne déclenche pas la vente. Il garde tant que les bougies tiennent et vend à l\'ouverture qui suit un <b>doji rouge puis une bougie rouge</b> (Heikin Ashi). Le stop reste actif : s\'il est touché, il vend (un gap au-delà du stop se solde au prix d\'ouverture). Sortie à la clôture après '+P.duree+' séances au maximum.</li>':
       '<li>Il vend au stop ou à l\'objectif. Si les deux sont touchés le même jour, il suppose le stop touché en premier. Un gap au-delà du stop se solde au prix d\'ouverture. Sortie à la clôture après '+(P?P.duree:30)+' séances.</li>')+
     '<li>Frais de '+nf(P?P.frais*100:0.1,1)+' % à l\'achat et à la vente. Les cours de Yahoo sont quotidiens : un résultat réel peut différer.</li>'+
-    '<li><b>Règles figées pour 2027.</b> Revue le 30 juin 2027, si au moins '+(P?P.revue_trades:40)+' trades sont clos : on compare les trades clos, l\'objectif +1 % par mois, l\'indice et tes propres décisions. Les autres règles testées restent en comparaison plus bas, à titre de témoins.</li></ul></details>';
+    '<li><b>Règles figées pour 2027.</b> Revue le 30 juin 2027, si au moins '+(P?P.revue_trades:40)+' trades sont clos : on compare les trades clos, l\'objectif +1 % par mois, l\'indice et tes propres décisions.</li></ul></details>';
   if(!Sm)return h+'<div class="vide"><b>Simulateur indisponible</b>Le calcul n\'a pas abouti dans cette mise à jour. Relance « Tableau de bord » dans GitHub ; si le message revient, regarde la ligne « simulateur » du journal.</div>'+regles+note();
   if(!Sm.demarre)return h+'<div class="vide"><b>Le simulateur démarre à la première séance de 2027</b>Les signaux de la dernière séance de 2026 seront achetés à l\'ouverture de la séance suivante. Ensuite, la courbe, les trades et le débrief mensuel apparaîtront ici.</div>'+regles+note();
   var c=E?null:calcObj(),last=Sm.equity.length?Sm.equity[Sm.equity.length-1]:null,cum=last?(last[1]/Sm.params.capital-1)*100:0;
@@ -2012,7 +1974,7 @@ function vueSimulateur(){
   if(vs+vt)h+='<p class="aide" style="margin:0 0 10px">Mois gagnés depuis le début : simulateur '+vs+', toi '+vt+'.</p>';
   h+=(nClos<20?'<p class="aide" style="margin:0 0 10px">Avec '+nClos+' trade'+(nClos>1?"s":"")+' clos, le hasard pèse encore beaucoup : un mois ne prouve rien. Attends au moins 3 à 6 mois, et une vingtaine de trades, avant de changer ta façon de faire.</p>':"");
   h+=mois.map(function(m){return carteMois(m,c)}).join("")+'</section>';
-  h+=analyseSim(Sm)+blocVariantes(Sm)+(E?blocDetail():'');
+  h+=analyseSim(Sm)+blocResume(Sm)+(E?blocDetail():'');
   var o=Sm.ouvertes;
   h+='<section><h2>Positions ouvertes du simulateur <span class="n">'+o.length+'</span></h2>';
   h+=o.length?'<div class="tw"><table><tr><th>Action</th><th>Achat</th><th>Taille</th><th>Stop</th><th>Objectif</th><th>Cours</th><th>Résultat</th><th>Durée</th></tr>'+o.map(function(x){return '<tr><td>'+esc(NOM(x.c))+' <span class="tick">'+esc(TICK(x.c))+'</span></td><td>'+fd(x.de)+"<br>"+pxSim(x.c,x.pe,x.fe)+'</td><td>'+nf(x.tp,0)+' %'+(K?'<br><small>≈ '+eur(x.tp/100*K,0)+'</small>':'')+'<br><small>gain/risque '+nf(x.r,1)+'</small></td><td>'+nf(x.stop)+" "+dev(x.c)+'</td><td>'+nf(x.obj)+" "+dev(x.c)+'</td><td>'+nf(x.now)+" "+dev(x.c)+'</td><td class="'+cl(x.pct)+'"><b>'+pc(x.pct,1)+'</b></td><td>'+x.j+' séance'+(x.j>1?"s":"")+'</td></tr>'}).join("")+'</table></div>':'<div class="vide">Aucune position ouverte.</div>';
@@ -2437,7 +2399,6 @@ PERTE_MAX_SIM = 0.015        # perte maximale si le stop est touché : 1,5 % du 
 FRAIS_SIM = 0.001            # frais à l'achat et à la vente (0,1 %)
 DUREE_MAX_SIM = 30           # séances maximum de détention : sortie à la clôture au-delà
 TENDANCE_LONGUE_SEANCES = 126   # 6 mois de bourse
-MM200_PENTE_SEANCES = 20        # la MM200 est dite haussière si elle est plus haute qu'il y a 20 séances (environ 1 mois)
 TENDANCE_LONGUE_PART = 0.70      # part minimale des séances au-dessus de la MM50 sur ces 6 mois
 # RÈGLES OFFICIELLES 2027 (validées par l'utilisateur le 25/12/2026, figées jusqu'à la revue du 30/06/2027)
 REGLES_OFFICIELLES = {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "toujours", "duree_max": 60, "tendance_longue": True}
@@ -2476,106 +2437,6 @@ def taux_historique(demo=False, index=None):
         return None
 
 
-def _mensuel_prepare(df):
-    """Bougies Heikin Ashi mensuelles (mois civils) construites à partir des séances quotidiennes."""
-    mo = df.index.to_period("M").astype("int64")
-    g = df.groupby(mo)
-    ohlc = pd.DataFrame({"Open": g.Open.first(), "High": g.High.max(), "Low": g.Low.min(), "Close": g.Close.last()})
-    return {"mo": np.asarray(mo), "ha": heikin_ashi(ohlc), "idx": ohlc.index.values}
-
-
-def _mensuel_haussier(m, i, n):
-    """Vrai si les n derniers mois terminés avant la séance i ont une bougie Heikin Ashi mensuelle verte (tendance haussière mensuelle)."""
-    k = int(np.searchsorted(m["idx"], m["mo"][i]))
-    if k < n:
-        return False
-    ha = m["ha"].iloc[:k]
-    return bool((ha.c.iloc[-n:] > ha.o.iloc[-n:]).all())
-
-
-def _hebdo_fin_baisse(df, h, i, n, seuil):
-    """Fin de baisse hebdomadaire à la séance i : une bougie Heikin Ashi hebdomadaire doji (corps <= seuil de la bougie, de
-    n'importe quelle couleur) qui est soit la semaine en cours (construite avec les séances connues jusqu'à i), soit la
-    dernière semaine terminée, après au moins n bougies hebdomadaires rouges consécutives.
-    Renvoie (il y a un doji hebdo, et il suit n semaines rouges)."""
-    w = h["wk"][i]
-    k = int(np.searchsorted(h["idx"], w))              # semaines terminées avant celle de la séance i
-    ha = h["ha"].iloc[:k]
-    doji_vu, baisses = False, False
-    def rouges(fin):                                    # n semaines rouges juste avant l'indice `fin` (exclu)
-        return fin >= n and bool((ha.c.iloc[fin - n:fin] < ha.o.iloc[fin - n:fin]).all())
-    if k >= 1:                                          # dernière semaine terminée
-        a = ha.iloc[-1]
-        amp = float(a.h - a.l)
-        if amp > 0 and abs(float(a.c - a.o)) <= seuil * amp:
-            doji_vu = True
-            baisses = baisses or rouges(k - 1)
-    if k >= 1:                                          # semaine en cours
-        s0 = int(np.searchsorted(h["wk"], w))
-        O, H_, L_, C = float(df.Open.iloc[s0]), float(df.High.iloc[s0:i + 1].max()), float(df.Low.iloc[s0:i + 1].min()), float(df.Close.iloc[i])
-        c = (O + H_ + L_ + C) / 4
-        o = (float(ha.o.iloc[-1]) + float(ha.c.iloc[-1])) / 2
-        amp = max(H_, o, c) - min(L_, o, c)
-        if amp > 0 and abs(c - o) <= seuil * amp:
-            doji_vu = True
-            baisses = baisses or rouges(k)
-    return doji_vu, baisses
-
-
-def _hebdo_corps(df, h, i):
-    """Pour le diagnostic : corps (en % de la bougie) de la bougie HA hebdomadaire de la semaine en cours (connue jusqu'à la séance i)
-    et de la dernière semaine terminée, avec le nombre de semaines rouges consécutives qui précèdent chacune."""
-    w = h["wk"][i]
-    k = int(np.searchsorted(h["idx"], w))
-    ha = h["ha"].iloc[:k]
-    def rouges(fin):
-        n = 0
-        while fin - n - 1 >= 0 and float(ha.c.iloc[fin - n - 1]) < float(ha.o.iloc[fin - n - 1]):
-            n += 1
-        return n
-    prev = cur = None
-    rp = rc = 0
-    if k >= 1:
-        a = ha.iloc[-1]
-        amp = float(a.h - a.l)
-        prev = round(abs(float(a.c - a.o)) / amp * 100) if amp > 0 else None
-        rp = rouges(k - 1)
-        s0 = int(np.searchsorted(h["wk"], w))
-        O, H_, L_, C = float(df.Open.iloc[s0]), float(df.High.iloc[s0:i + 1].max()), float(df.Low.iloc[s0:i + 1].min()), float(df.Close.iloc[i])
-        c = (O + H_ + L_ + C) / 4
-        o = (float(ha.o.iloc[-1]) + float(ha.c.iloc[-1])) / 2
-        amp = max(H_, o, c) - min(L_, o, c)
-        cur = round(abs(c - o) / amp * 100) if amp > 0 else None
-        rc = rouges(k)
-    return cur, rc, prev, rp
-
-
-def _hebdo_prepare(df):
-    """Bougies Heikin Ashi hebdomadaires (semaines civiles) construites à partir des séances quotidiennes."""
-    wk = df.index.to_period("W").astype("int64")
-    g = df.groupby(wk)
-    ohlc = pd.DataFrame({"Open": g.Open.first(), "High": g.High.max(), "Low": g.Low.min(), "Close": g.Close.last()})
-    return {"wk": np.asarray(wk), "ha": heikin_ashi(ohlc), "idx": ohlc.index.values}
-
-
-def _hebdo_doji_rouge(df, h, i, n):
-    """Vrai si, à la séance i, la bougie HA de la semaine en cours (construite avec les séances connues jusqu'à i, sans regarder
-    la suite) est un doji rouge, après au moins n bougies hebdomadaires rouges consécutives."""
-    w = h["wk"][i]
-    k = int(np.searchsorted(h["idx"], w))              # nombre de semaines terminées avant celle de la séance i
-    if k < n:
-        return False
-    ha = h["ha"].iloc[:k]
-    if not bool((ha.c.iloc[-n:] < ha.o.iloc[-n:]).all()):
-        return False
-    s0 = int(np.searchsorted(h["wk"], w))
-    O, H_, L_, C = float(df.Open.iloc[s0]), float(df.High.iloc[s0:i + 1].max()), float(df.Low.iloc[s0:i + 1].min()), float(df.Close.iloc[i])
-    c = (O + H_ + L_ + C) / 4
-    o = (float(ha.o.iloc[-1]) + float(ha.c.iloc[-1])) / 2
-    amp = max(H_, o, c) - min(L_, o, c)
-    return amp > 0 and c < o and abs(c - o) <= SEUIL_DOJI * amp
-
-
 def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     """Rejoue la méthode depuis `debut`. Règles : achat à l'ouverture de la séance qui suit le signal ; stop et objectif
     de l'alerte ; si le stop et l'objectif sont touchés le même jour, le stop est supposé touché en premier ; un gap
@@ -2585,21 +2446,12 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     stop_min, taille_fixe, confirmation = opts.get("stop_min"), opts.get("taille_fixe"), int(opts.get("confirmation") or 0)
     sortie_sig, duree_max = opts.get("sortie_signal"), int(opts.get("duree_max") or DUREE_MAX_SIM)
     tend_longue = bool(opts.get("tendance_longue"))
-    hebdo_n = int(opts.get("doji_hebdo") or 0)
-    mens_n = int(opts.get("tendance_mensuelle") or 0)
-    fb_n = int(opts.get("fin_baisse_hebdo") or 0)
-    mm200 = bool(opts.get("mm200_haussiere"))
-    sur_mm200 = bool(opts.get("au_dessus_mm200"))
-    sans_repli = bool(opts.get("sans_repli"))
-    bougie_rouge = bool(opts.get("bougie_rouge"))
-    fb_seuil = float(opts.get("hebdo_seuil") or SEUIL_DOJI)
-    entonnoir = {"signaux": 0, "mensuel": 0, "doji_hebdo": 0, "baisses": 0, "tendance": "MM200" if mm200 else "mensuelle"}
     debut = pd.Timestamp(debut or DEBUT_SIM)
     dates = sorted({d for df in donnees.values() for d in df.index})
     params = dict(PARAMS_SIM, duree=duree_max, stop_min=stop_min or 0, taille_fixe=taille_fixe or 0, sortie_signal=sortie_sig or "",
                   tendance=({"seances": TENDANCE_LONGUE_SEANCES, "part": TENDANCE_LONGUE_PART} if tend_longue else None), revue_trades=REVUE_TRADES_MIN)
     sortie = {"debut": debut.strftime("%Y-%m-%d"), "params": params, "equity": [], "trades": [], "ouvertes": [],
-              "ignores": [], "mois": {}, "derniere": None, "demarre": False, "entonnoir": None}
+              "ignores": [], "mois": {}, "derniere": None, "demarre": False}
     if not dates:
         return sortie
     sortie["derniere"] = dates[-1].strftime("%Y-%m-%d")
@@ -2622,40 +2474,15 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     # signaux (code -> {date: (stop, objectif)}) : seulement ceux utiles (à partir de la veille du départ)
     depart_signaux = avant[-1] if avant else apres[0]
     signaux = {}
-    sortie["entonnoir"] = entonnoir if (mens_n or fb_n or hebdo_n or mm200) else None
     for code, a in analyses.items():
         df = donnees[code]
-        if sans_repli:      # test : tous les doji journaliers, sans exiger d'être sous la MM50 (ni repli, ni tendance avant le repli)
-            sel = a.index[(a.doji.values) & (a.index >= depart_signaux) & a.mm50.notna().values]
-        else:
-            sel = a.index[((a.rouge_avant if bougie_rouge else a.signal).values) & (a.index >= depart_signaux)]
+        sel = a.index[a.signal.values & (a.index >= depart_signaux)]
         if tend_longue and len(sel):
             # tendance haussière sur 6 mois (126 séances) : MM50 plus haute qu'il y a 6 mois et cours au-dessus de la MM50 au moins 70 % du temps
             tendance_ok = tendance_6_mois(df, a.mm50)
-        hebdo = _hebdo_prepare(df) if ((hebdo_n or fb_n) and len(sel)) else None
-        mens = _mensuel_prepare(df) if (mens_n and len(sel)) else None
-        if mm200 and len(sel):
-            m200 = df.Close.rolling(200).mean()
-            m200_ok = (m200 > m200.shift(MM200_PENTE_SEANCES)).fillna(False)
         for d in sel:
             i = df.index.get_loc(d)
             if tend_longue and not bool(tendance_ok.iloc[i]):
-                continue
-            entonnoir["signaux"] += 1
-            if mens is not None and not _mensuel_haussier(mens, i, mens_n):
-                continue
-            if mm200 and not bool(m200_ok.iloc[i]):
-                continue
-            if sur_mm200 and not (float(df.Close.iloc[i]) > float(m200.iloc[i])):
-                continue
-            entonnoir["mensuel"] += 1
-            if fb_n:
-                vu, bs = _hebdo_fin_baisse(df, hebdo, i, fb_n, fb_seuil)
-                entonnoir["doji_hebdo"] += int(vu)
-                if not (vu and bs):
-                    continue
-                entonnoir["baisses"] += 1
-            elif hebdo is not None and not _hebdo_doji_rouge(df, hebdo, i, hebdo_n):
                 continue
             n = niveaux(float(df.Close.iloc[i]), float(df.Low.iloc[i]), float(a.mm50.iloc[i]))
             signaux.setdefault(code, {})[d] = (n["stop"], n["objectif"], float(df.High.iloc[i]))
@@ -2710,7 +2537,7 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
                     raison = "déjà en portefeuille"
                 elif o <= stop:
                     raison = "ouverture sous le stop"
-                elif o >= obj and not sans_repli:
+                elif o >= obj:
                     raison = "ouverture au-dessus de l'objectif"
                 elif stop_min and (o - stop) / o < stop_min:
                     raison = "stop trop proche"
@@ -2803,37 +2630,9 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     return sortie
 
 
-VARIANTES_SIM = [
-    ("sortie_6m", "Règles officielles 2027 : sortie sur doji rouge + tendance sur 6 mois",
-     "Stop ≥ 2 %, taille égale, on n'achète que si l'action est en tendance haussière depuis 6 mois (MM50 plus haute qu'il y a 6 mois, cours au-dessus de la MM50 au moins 70 % des séances), on vend sur doji rouge puis bougie rouge.",
-     REGLES_OFFICIELLES),
-    ("fin_baisse_a", "Test : achat en fin de baisse hebdomadaire",
-     "Comme les règles officielles, mais sans le filtre des 6 mois. On n'achète que si les 2 derniers mois sont verts (Heikin Ashi mensuel) ET qu'un doji hebdomadaire (corps ≤ 10 %) apparaît, cette semaine ou la semaine terminée, après au moins 2 semaines rouges consécutives, en plus du doji journalier.",
-     dict(REGLES_OFFICIELLES, tendance_longue=False, tendance_mensuelle=2, fin_baisse_hebdo=2)),
-    ("fin_baisse_b", "Test : idem, doji hebdomadaire plus souple",
-     "Même test, mais le doji hebdomadaire est accepté jusqu'à un corps de 20 % de la bougie (au lieu de 10 %).",
-     dict(REGLES_OFFICIELLES, tendance_longue=False, tendance_mensuelle=2, fin_baisse_hebdo=2, hebdo_seuil=0.20)),
-    ("fin_baisse_c", "Test C : MM200 haussière, sans règle de repli sous la MM50",
-     "Comme le test B (doji hebdomadaire ≤ 20 % après au moins 2 semaines rouges, doji journalier), mais les « 2 derniers mois verts » sont remplacés par une MM200 haussière (plus haute qu'il y a 20 séances), et le doji journalier n'a plus besoin d'être sous la MM50 : plus de repli, plus de limite de 15 séances, plus de tendance exigée avant le repli.",
-     dict(REGLES_OFFICIELLES, tendance_longue=False, mm200_haussiere=True, fin_baisse_hebdo=2, hebdo_seuil=0.20, sans_repli=True)),
-    ("fin_baisse_d", "Test D : règles officielles, avec la MM200 à la place de la tendance sur 6 mois",
-     "Exactement les règles officielles (doji journalier pendant le repli sous la MM50, stop ≥ 2 %, taille 15 %, sortie sur doji rouge), mais le filtre « tendance haussière sur 6 mois » est remplacé par : cours au-dessus de la MM200, et MM200 plus haute qu'il y a 20 séances. Un seul changement par rapport aux règles officielles, pour voir s'il apporte quelque chose.",
-     dict(REGLES_OFFICIELLES, tendance_longue=False, mm200_haussiere=True, au_dessus_mm200=True)),
-    ("fin_baisse_e", "Test E : tendance de fond (cours au-dessus d'une MM200 haussière) + fin de baisse hebdomadaire + doji journalier",
-     "Version cohérente de tes idées : l'action est en tendance de fond haussière (cours au-dessus de sa MM200, et MM200 plus haute qu'il y a 20 séances), une bougie hebdomadaire doji (≤ 20 %) termine au moins 2 semaines rouges, et un doji journalier confirme. Aucune règle de position par rapport à la MM50. Même gestion que les autres : stop ≥ 2 %, taille 15 %, sortie sur doji rouge.",
-     dict(REGLES_OFFICIELLES, tendance_longue=False, mm200_haussiere=True, au_dessus_mm200=True, fin_baisse_hebdo=2, hebdo_seuil=0.20, sans_repli=True)),
-    ("test_f", "Test F : une bougie rouge juste avant le doji, sans la tendance sur 6 mois",
-     "Quatre conditions : tendance haussière de 6 semaines avant le repli (cours au-dessus de la MM50 au moins 80 % des séances, MM50 qui monte), repli sous la MM50 depuis 15 séances au maximum, doji journalier (corps ≤ 10 %), et bougie Heikin Ashi rouge juste avant ce doji. Comme les tests A à E, sans le filtre des 6 mois. Même gestion que les autres : stop ≥ 2 %, taille 15 %, sortie sur doji rouge.",
-     dict(REGLES_OFFICIELLES, tendance_longue=False, bougie_rouge=True)),
-    ("test_g", "Test G : l'ancienne règle des alertes, sans la tendance sur 6 mois",
-     "Exactement le test F, sans la bougie rouge juste avant le doji : c'est la règle des alertes d'achat jusqu'au 30/12/2026. Un seul changement par rapport au test F, pour voir ce que la bougie rouge apporte.",
-     dict(REGLES_OFFICIELLES, tendance_longue=False)),
-]
-
-
-def resume_variante(sortie, cle, libelle, desc):
-    eq = sortie["equity"]
-    vals = [v for _, v in eq]
+def resume_sim(sortie):
+    """Bilan chiffré du simulateur : rendement, sans les 3 meilleurs, part des positions ouvertes, baisse maximale."""
+    vals = [v for _, v in sortie["equity"]]
     tr = sortie["trades"]
     g = [t["pct"] for t in tr if t["pct"] > 0]
     p = [t["pct"] for t in tr if t["pct"] <= 0]
@@ -2845,24 +2644,10 @@ def resume_variante(sortie, cle, libelle, desc):
     tous = sorted([t["eur"] for t in tr] + [o.get("eur", 0.0) for o in sortie["ouvertes"]], reverse=True)
     top3 = sum(x for x in tous[:3] if x > 0) / CAPITAL_SIM * 100
     ret = round((vals[-1] / CAPITAL_SIM - 1) * 100, 2) if vals else 0.0
-    return {"id": cle, "nom": libelle, "desc": desc, "ouv": round(ouv, 2), "sans3": round(ret - top3, 2), "ret": ret,
-            "n": len(tr), "gagnants": len(g), "gain": round(sum(g) / len(g), 2) if g else None,
-            "perte": round(sum(p) / len(p), 2) if p else None, "dd": round(dd, 2), "ouvertes": len(sortie["ouvertes"]),
-            "courbe": [[d, round(v / CAPITAL_SIM * 100 - 100, 2)] for d, v in eq],
-            "pris": [[t["c"], t["de"], t["pe"]] for t in tr] + [[o["c"], o["de"], o["pe"]] for o in sortie["ouvertes"]]}
+    return {"ouv": round(ouv, 2), "sans3": round(ret - top3, 2), "ret": ret, "n": len(tr), "gagnants": len(g),
+            "gain": round(sum(g) / len(g), 2) if g else None, "perte": round(sum(p) / len(p), 2) if p else None, "dd": round(dd, 2)}
 
 
-def comparer_variantes(donnees, analyses, taux, demo, debut):
-    out = []
-    for cle, lib, desc, opts in VARIANTES_SIM:
-        s = simuler(donnees, analyses, taux, demo, debut, opts)
-        if not s["demarre"]:
-            return None
-        r = resume_variante(s, cle, lib, desc)
-        r["officielle"] = opts is REGLES_OFFICIELLES
-        r["entonnoir"] = s.get("entonnoir")
-        out.append(r)
-    return out
 def _num(v, d=4):
     v = float(v)
     return round(v, d) if np.isfinite(v) else None
@@ -2971,24 +2756,11 @@ def indices_mensuels(demo):
     return sortie
 
 
-def variantes(donnees, analyses, taux, demo):
-    try:
-        deb_e = ESSAI_DEMO if demo else ESSAI_DEBUT
-        deb_o = DEBUT_DEMO if demo else None
-        res = {"essai": comparer_variantes(donnees, analyses, taux, demo, deb_e), "officiel": comparer_variantes(donnees, analyses, taux, demo, deb_o)}
-        DIAG["entonnoirs"] = [f"{v['id']} : {v['entonnoir']['signaux']} signaux, {v['entonnoir']['mensuel']} après la tendance {v['entonnoir'].get('tendance', 'mensuelle')}, "
-                              f"{v['entonnoir']['doji_hebdo']} avec un doji hebdo, {v['entonnoir']['baisses']} après les semaines rouges, {v['n'] + v['ouvertes']} trade(s)"
-                              for v in (res["essai"] or []) if v.get("entonnoir")]
-        return res
-    except Exception as e:
-        DIAG["variantes_erreur"] = f"{type(e).__name__}: {e}"[:160]
-        return None
-
-
 def simulation(donnees, analyses, taux, demo, essai=False):
     try:
         debut = (ESSAI_DEMO if essai else DEBUT_DEMO) if demo else (ESSAI_DEBUT if essai else None)
         s = simuler(donnees, analyses, taux, demo, debut)
+        s["resume"] = resume_sim(s)
         cle = "essai_" if essai else "sim_"
         DIAG[cle + "trades"], DIAG[cle + "ouvertes"] = len(s["trades"]), len(s["ouvertes"])
         return s
@@ -3002,8 +2774,8 @@ ESSAI_DEMO = (dt.date.today() - dt.timedelta(days=100)).isoformat()      # en d�
 
 
 def diagnostic_essai(donnees, analyses, demo):
-    """Tous les doji journaliers de la période d'essai, par action : stop, résultat de chaque filtre (tendance 6 mois, 2 mois verts, MM200,
-    doji hebdo à 10 % puis 20 %, semaines rouges), corps des bougies hebdomadaires, et si c'est un signal de la méthode de base (sinon, pourquoi non)."""
+    """Tous les doji journaliers de la période d'essai, par action : stop, tendance sur 6 mois, et si c'est un signal de la méthode
+    de base (sinon, pourquoi non)."""
     try:
         debut = pd.Timestamp(ESSAI_DEMO if demo else ESSAI_DEBUT)
         dates = sorted({d for df in donnees.values() for d in df.index})
@@ -3018,16 +2790,11 @@ def diagnostic_essai(donnees, analyses, demo):
                 continue
             t6 = tendance_6_mois(df, a.mm50)
             part = (df.Close > a.mm50).astype(float).rolling(n_tend).mean()
-            hb, mo = _hebdo_prepare(df), _mensuel_prepare(df)
-            m200 = df.Close.rolling(200).mean()
-            m200_ok = (m200 > m200.shift(MM200_PENTE_SEANCES)).fillna(False)
             lignes = []
             for i in idx:
                 cl_ = float(df.Close.iloc[i])
                 n = niveaux(cl_, float(df.Low.iloc[i]), float(a.mm50.iloc[i]))
                 base = bool(a.signal.iloc[i])
-                vua, bsa = _hebdo_fin_baisse(df, hb, i, 2, SEUIL_DOJI)
-                vub, bsb = _hebdo_fin_baisse(df, hb, i, 2, 0.20)
                 ne = df.index[i + 1].strftime("%Y-%m-%d") if i + 1 < len(df) else ""
                 j = int(a.jours_sous.iloc[i])
                 ecart, pj, mh = round(float(a.ecart.iloc[i]), 1), None, 0
@@ -3036,9 +2803,8 @@ def diagnostic_essai(donnees, analyses, demo):
                     p = part.iloc[av] if av >= 0 else np.nan
                     pj = None if p != p else round(float(p) * 100)
                     mh = int(bool(a.mm50.iloc[av] > a.mm50.iloc[av - n_tend])) if av - n_tend >= 0 else 0
-                lignes.append([a.index[i].strftime("%Y-%m-%d"), round((cl_ - n["stop"]) / cl_ * 100, 2), int(bool(t6.iloc[i])),
-                               int(_mensuel_haussier(mo, i, 2)), int(vua), int(bsa), int(vub), int(bsb), ne, int(bool(m200_ok.iloc[i]))]
-                              + list(_hebdo_corps(df, hb, i)) + [int(base), ecart, j, pj, mh, int(bool(cl_ > float(m200.iloc[i])) if m200.iloc[i] == m200.iloc[i] else 0), int(bool(a.rouge_avant.iloc[i]))])
+                lignes.append([a.index[i].strftime("%Y-%m-%d"), round((cl_ - n["stop"]) / cl_ * 100, 2), int(bool(t6.iloc[i])), ne,
+                               int(base), ecart, j, pj, mh])
             sortie[code] = lignes
         return sortie
     except Exception as e:
@@ -3102,7 +2868,7 @@ def construire_donnees(donnees, zones, demo, taux=None):
     DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
     return {"ventes": ventes, "seances": seances, "duree_vente": REGLES_OFFICIELLES["duree_max"], "evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
-            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "variantes": variantes(donnees, analyses, taux, demo), "diag": diagnostic_essai(donnees, analyses, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
+            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "diag": diagnostic_essai(donnees, analyses, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
@@ -3146,12 +2912,8 @@ def main():
         print("VERIFICATION : essai sur le passé en erreur : " + DIAG["essai_erreur"])
     elif "essai_trades" in DIAG:
         print(f"VERIFICATION : essai sur le passé depuis {ESSAI_DEBUT} : {DIAG['essai_trades']} trade(s) clos, {DIAG['essai_ouvertes']} position(s) ouverte(s)")
-    if "variantes_erreur" in DIAG:
-        print("VERIFICATION : comparaison des variantes en erreur : " + DIAG["variantes_erreur"])
     if "diag_erreur" in DIAG:
-        print("VERIFICATION : détail du test par action en erreur : " + DIAG["diag_erreur"])
-    for ligne in DIAG.get("entonnoirs", []):
-        print("VERIFICATION : filtre (essai) " + ligne)
+        print("VERIFICATION : détail par action en erreur : " + DIAG["diag_erreur"])
     print(f"VERIFICATION : date du serveur (UTC) {dt.datetime.now(dt.timezone.utc):%d/%m/%Y %H:%M}")
     if "retard_avant" in DIAG:
         print(f"VERIFICATION : rattrapage des bougies en retard : {DIAG['retard_avant']} avant, "
