@@ -1283,9 +1283,13 @@ function rr(r){var v=verdict(r);return '<span class="rr '+v[0]+'">'+ICS[v[0]]+nf
 var eqv=function(v){return D.taux?eur(v/D.taux):""};
 
 /* infobulle */
-var tip=null;
-function showTip(e,t){tip=tip||$("#tip");tip.textContent=t;tip.hidden=false;var w=tip.offsetWidth,x=e.clientX+12,y=e.clientY-38;if(x+w>innerWidth-8)x=e.clientX-w-12;tip.style.left=Math.max(8,x)+"px";tip.style.top=Math.max(8,y)+"px"}
+var tip=null,tipG=null;
+function showTip(e,t){tipG=e.currentTarget;tip=tip||$("#tip");tip.textContent=t;tip.hidden=false;var w=tip.offsetWidth,x=e.clientX+12,y=e.clientY-38;if(x+w>innerWidth-8)x=e.clientX-w-12;tip.style.left=Math.max(8,x)+"px";tip.style.top=Math.max(8,y)+"px"}
 function hideTip(){tip=tip||$("#tip");tip.hidden=true}
+/* le graphique peut disparaître ou défiler sans prévenir (changement d'onglet, écran tactile) : on ferme alors la bulle et son trait */
+function fermerTip(){if(!tip||tip.hidden)return;if(tipG)tipG.dispatchEvent(new Event("pointerleave"));hideTip()}
+window.addEventListener("scroll",fermerTip,{capture:true,passive:true});
+document.addEventListener("pointerdown",function(e){if(!tipG||!tipG.contains(e.target))fermerTip()},true);
 
 /* graphiques */
 function ticks(min,max,n){var sp=(max-min)||1,raw=sp/n,mag=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/mag,step=(f<=1?1:f<=2?2:f<=5?5:10)*mag,o=[];
@@ -2027,7 +2031,7 @@ function chrome(){
 }
 function marquerNav(){$$("[data-act=aller]").forEach(function(b){if(b.getAttribute("data-t")===S.tab)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")})}
 function render(){
-  AFTER.length=0;gid=0;
+  fermerTip();AFTER.length=0;gid=0;
   $("#vue").innerHTML=alerteStop()+alerteVente()+VUES[S.tab]();
   marquerNav();AFTER.forEach(function(f){f()});AFTER.length=0;
   var q=$("#q");if(q)q.addEventListener("input",function(){S.q=q.value;listes()});
