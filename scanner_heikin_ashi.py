@@ -1120,7 +1120,7 @@ var TABS=[["apercu","Aperçu"],["signaux","Signaux"],["portefeuille","Portefeuil
 /* portefeuille : stocké uniquement dans ce navigateur */
 var P=charger();
 function charger(){try{var o=JSON.parse(localStorage.getItem(KEY));if(o&&Array.isArray(o.positions)&&Array.isArray(o.trades))return o}catch(e){}return {positions:[],trades:[]}}
-function sauver(){try{localStorage.setItem(KEY,JSON.stringify(P));return true}catch(e){return false}}
+function sauver(){try{localStorage.setItem(KEY,JSON.stringify(P));planifierEnvoi();return true}catch(e){return false}}
 var uid=function(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
 
 /* calculs */
@@ -1437,7 +1437,7 @@ function cartePos(r){
 function vuePortefeuille(){
   var T=totaux();
   var h='<div class="tete"><div><h1>Portefeuille</h1>'+etatLive()+'</div><div class="actions" style="margin:0"><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button><button type="button" class="btn" data-act="live"'+(LIVE.busy?" disabled":"")+'>'+(LIVE.busy?"Actualisation…":"Actualiser les cours")+'</button><button type="button" class="btn" data-act="alertes">Alertes iPhone</button><button type="button" class="btn" data-act="export">Exporter ou importer</button></div></div>';
-  h+=bandeauAlertes()+bandeauSauv();
+  h+='<div id="al-bandeau">'+bandeauAlertes()+'</div>'+bandeauSauv();
   if(!P.positions.length){
     h+='<div class="vide"><b>Aucune position pour l\'instant</b>Ajoute une action que tu as achetée : tu verras son gain ou sa perte, son stop et son objectif.<br><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button></div>';
   }else{
@@ -1448,7 +1448,7 @@ function vuePortefeuille(){
     var rows=T.rows.slice().sort(function(a,b){return (b.v&&b.v.value||0)-(a.v&&a.v.value||0)});
     h+='<section><h2>Positions <span class="n">'+rows.length+'</span></h2><div class="grille">'+rows.map(cartePos).join("")+'</div></section>';
   }
-  return h+'<p class="note">Ton portefeuille est enregistré dans ce navigateur, sur cet appareil, et n\'est envoyé nulle part, sauf la liste que tu copies toi-même pour les alertes iPhone. Pour le retrouver sur un autre appareil, utilise « Exporter ou importer ». Les valeurs en euros des actions américaines utilisent le taux EUR/USD de la dernière clôture ou de la dernière actualisation : c\'est une estimation, ton courtier peut appliquer un autre taux.</p>';
+  return h+'<p class="note">Ton portefeuille est enregistré dans ce navigateur, sur cet appareil, et n\'est envoyé nulle part, sauf la liste des alertes iPhone si tu les actives (actions, stops et dates d\'achat). Pour le retrouver sur un autre appareil, utilise « Exporter ou importer ». Les valeurs en euros des actions américaines utilisent le taux EUR/USD de la dernière clôture ou de la dernière actualisation : c\'est une estimation, ton courtier peut appliquer un autre taux.</p>';
 }
 /* objectif annuel 2027 : +1 % par mois (composé), suivi mois par mois. Données stockées dans P.obj27, donc exportées avec le portefeuille. */
 var ANNEE=2027,TX=0.01,CIBLE_AN=Math.pow(1+TX,12)-1;
@@ -2100,23 +2100,96 @@ function formVente(p){
     });
   });
 }
-/* alertes iPhone : texte à coller dans le secret GitHub POSITIONS (code, stop et date d'achat seulement, ni quantité ni montant) */
-var CLE_AL="alertes_iphone_ha";
+/* alertes iPhone : liste (code, stop et date d'achat seulement, ni quantité ni montant) rangée dans le secret GitHub POSITIONS.
+   Avec une clé GitHub enregistrée sur cet appareil, la page l'envoie elle-même, chiffrée, à chaque changement. */
+var CLE_AL="alertes_iphone_ha",CLE_GH="cle_github_ha";
+var ENVOI={busy:false,err:null,tm:null};
+function lireLS(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function cleGH(){return window.nacl&&window.BigInt?lireLS(CLE_GH):null}
 function texteAlertes(){return JSON.stringify(P.positions.filter(function(p){return p.stop!=null&&p.date}).map(function(p){return {c:p.code,s:p.stop,d:p.date}}).sort(function(a,b){return a.c<b.c?-1:a.c>b.c?1:a.d<b.d?-1:a.d>b.d?1:a.s-b.s}))}
-function bandeauAlertes(){
-  var t=null;try{t=localStorage.getItem(CLE_AL)}catch(e){}
-  if(t===null||t===texteAlertes())return "";
-  return '<div class="alerte-s" role="status"><span>Tes actions ou tes stops ont changé : la liste des alertes iPhone n\'est plus à jour.</span><button type="button" class="btn petit pri" data-act="alertes">Mettre à jour</button></div>';
+/* BLAKE2b, 24 octets : nonce du chiffrement attendu par GitHub (crypto_box_seal de libsodium) */
+function blake24(m){
+  var B=BigInt,M64=(B(1)<<B(64))-B(1),IV=["6a09e667f3bcc908","bb67ae8584caa73b","3c6ef372fe94f82b","a54ff53a5f1d36f1","510e527fade682d1","9b05688c2b3e6c1f","1f83d9abfb41bd6b","5be0cd19137e2179"].map(function(x){return B("0x"+x)});
+  var SG=["0123456789abcdef","ea489fd61c02b753","b8c052fdae367194","7931dcbe265a40f8","905724afe1bc683d","2c6a0b834d75fe19","c51fed4a0763928b","db7ec13950f4862a","6fe9b308c2d714a5","a2847615fb9e3cd0"];
+  var h=IV.slice();h[0]^=B(0x01010000^24);
+  var v=h.concat(IV);v[12]^=B(m.length);v[14]^=M64;
+  var w=[];for(var i=0;i<16;i++){var x=B(0);for(var j=7;j>=0;j--)x=(x<<B(8))|B(m[i*8+j]||0);w.push(x)}
+  function rot(x,n){return ((x>>B(n))|(x<<B(64-n)))&M64}
+  function G(a,b,c,d,x,y){v[a]=(v[a]+v[b]+x)&M64;v[d]=rot(v[d]^v[a],32);v[c]=(v[c]+v[d])&M64;v[b]=rot(v[b]^v[c],24);v[a]=(v[a]+v[b]+y)&M64;v[d]=rot(v[d]^v[a],16);v[c]=(v[c]+v[d])&M64;v[b]=rot(v[b]^v[c],63)}
+  for(var r=0;r<12;r++){var s=SG[r%10].split("").map(function(c){return w[parseInt(c,16)]});
+    G(0,4,8,12,s[0],s[1]);G(1,5,9,13,s[2],s[3]);G(2,6,10,14,s[4],s[5]);G(3,7,11,15,s[6],s[7]);
+    G(0,5,10,15,s[8],s[9]);G(1,6,11,12,s[10],s[11]);G(2,7,8,13,s[12],s[13]);G(3,4,9,14,s[14],s[15])}
+  var o=new Uint8Array(24);for(var k=0;k<24;k++)o[k]=Number(((h[k>>3]^v[k>>3]^v[(k>>3)+8])>>B(8*(k&7)))&B(255));
+  return o;
 }
+function chiffrer(texte,cle64){
+  var pub=Uint8Array.from(atob(cle64),function(c){return c.charCodeAt(0)}),e=nacl.box.keyPair(),j=new Uint8Array(64);
+  j.set(e.publicKey);j.set(pub,32);
+  var c=nacl.box(new TextEncoder().encode(texte),blake24(j),pub,e.secretKey),o=new Uint8Array(32+c.length);
+  o.set(e.publicKey);o.set(c,32);return btoa(String.fromCharCode.apply(null,o));
+}
+function gh(cle,methode,chemin,corps){
+  return fetch("https://api.github.com/repos/"+DEPOT+"/actions/"+chemin,{method:methode,cache:"no-store",headers:{Authorization:"Bearer "+cle,Accept:"application/vnd.github+json"},body:corps?JSON.stringify(corps):undefined})
+    .then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.status===204?null:r.text().then(function(t){return t?JSON.parse(t):null})});
+}
+function envoyerListe(cle,texte,test){
+  return gh(cle,"GET","secrets/public-key").then(function(k){return gh(cle,"PUT","secrets/POSITIONS",{encrypted_value:chiffrer(texte,k.key),key_id:k.key_id})})
+    .then(function(){return gh(cle,"POST","workflows/prix.yml/dispatches",{ref:"main",inputs:{test:test?"true":"false"}})})
+    .then(function(){try{localStorage.setItem(CLE_AL,texte)}catch(e){}});
+}
+function erreurGH(e){
+  var m=String(e&&e.message);
+  if(m==="http 401")return "la clé GitHub est expirée, supprimée ou mal copiée.";
+  if(m==="http 403"||m==="http 404")return "la clé GitHub n'a pas les bons droits. Il faut le dépôt bourse, avec Actions et Secrets en « Read and write ».";
+  return "GitHub ne répond pas ou la connexion est coupée.";
+}
+function envoiAuto(){
+  var cle=cleGH(),t=texteAlertes();
+  if(!cle||ENVOI.busy||t===lireLS(CLE_AL))return;
+  ENVOI.busy=true;
+  envoyerListe(cle,t,false).then(function(){ENVOI.err=null},function(e){ENVOI.err=erreurGH(e)}).then(function(){
+    ENVOI.busy=false;majBandeauAl();
+    if(!ENVOI.err&&texteAlertes()!==t)planifierEnvoi();      /* un changement est arrivé pendant l'envoi */
+  });
+}
+function planifierEnvoi(){if(!cleGH())return;clearTimeout(ENVOI.tm);ENVOI.tm=setTimeout(envoiAuto,1500)}
+function bandeauAlertes(){
+  var t=lireLS(CLE_AL),b=function(x,l){return '<div class="alerte-s" role="status"><span>'+x+'</span><button type="button" class="btn petit pri" data-act="alertes">'+l+'</button></div>'};
+  if(cleGH())return ENVOI.err?b("Alertes iPhone pas à jour : "+esc(ENVOI.err),"Corriger"):"";
+  if(t===null||t===texteAlertes())return "";
+  return b("Tes actions ou tes stops ont changé : la liste des alertes iPhone n'est plus à jour.","Mettre à jour");
+}
+function majBandeauAl(){var z=$("#al-bandeau");if(z)z.innerHTML=bandeauAlertes()}
 function formAlertes(){
-  var g="https://github.com/"+DEPOT,sans=P.positions.filter(function(p){return p.stop==null}).length;
-  ouvrir('<h2>Alertes iPhone</h2><p class="aide" style="margin:0">Pour recevoir une notification quand un stop est atteint, même page fermée. À refaire après chaque achat, vente ou changement de stop.</p>'+
-    '<ol style="padding-left:20px;line-height:1.7"><li>Appuie sur <b>Copier la liste</b> ci-dessous.</li>'+
-    '<li>Ouvre <a class="lien" href="'+g+'/settings/secrets/actions/POSITIONS" target="_blank" rel="noopener">le secret POSITIONS</a>, colle la liste dans la grande case, puis valide avec le bouton vert. La première fois, passe par <a class="lien" href="'+g+'/settings/secrets/actions/new" target="_blank" rel="noopener">Nouveau secret</a> et écris <b>POSITIONS</b> dans « Name ».</li>'+
-    '<li>Ouvre <a class="lien" href="'+g+'/actions/workflows/prix.yml" target="_blank" rel="noopener">Prix en direct</a>, appuie sur <b>Run workflow</b>, coche la notification de test si tu veux vérifier, puis valide avec le bouton vert.</li></ol>'+
-    '<div class="champ large"><label for="al-t">Liste (actions, stops et dates d\'achat, sans quantité ni montant)</label><textarea id="al-t" readonly rows="4" spellcheck="false">'+esc(texteAlertes())+'</textarea></div>'+
-    (sans?'<p class="aide">'+sans+' position'+(sans>1?"s":"")+' sans stop : pas d\'alerte possible.</p>':"")+
-    '<div class="pied"><button type="button" class="btn" data-act="fermer">Fermer</button><button type="button" class="btn pri" data-act="al-copier">Copier la liste</button></div>');
+  var g="https://github.com/"+DEPOT,cle=cleGH(),lien=function(u,t){return '<a class="lien" href="'+u+'" target="_blank" rel="noopener">'+t+'</a>'};
+  var nk="https://github.com/settings/personal-access-tokens/new?name=Alertes%20bourse&description=Alertes%20iPhone%20du%20tableau%20de%20bord&expires_in=365&actions=write&secrets=write";
+  var sans=P.positions.filter(function(p){return p.stop==null}).length;
+  var h='<h2>Alertes iPhone</h2><p class="aide" style="margin:0">Une notification quand un stop est atteint, même page fermée.</p>';
+  if(cle){
+    h+='<p>'+(ENVOI.err?'<span class="perte">Dernier envoi raté : '+esc(ENVOI.err)+'</span>':(texteAlertes()===lireLS(CLE_AL)?"<b>Envoi automatique actif.</b> La liste est à jour.":"<b>Envoi automatique actif.</b> Envoi en cours…"))+'</p><p class="aide">Chaque achat, vente ou changement de stop fait sur cet appareil est envoyé tout seul.</p>';
+  }
+  if(!cle||ENVOI.err){
+    h+='<p style="margin-bottom:4px"><b>'+(cle?"Remplacer la clé":"Envoi automatique")+'</b></p><ol style="padding-left:20px;line-height:1.7;margin-top:0"><li>Ouvre '+lien(nk,"Nouvelle clé GitHub")+'.</li><li>Dans « Repository access », choisis <b>Only select repositories</b>, puis <b>bourse</b>.</li><li>Dans « Permissions », vérifie que <b>Actions</b> et <b>Secrets</b> sont en « Read and write ».</li><li>Clique sur <b>Generate token</b>, puis copie la clé.</li><li>Colle-la ici, puis appuie sur <b>Activer</b>.</li></ol>'+
+      '<div class="champ large"><label for="al-cle">Clé GitHub (gardée seulement dans ce navigateur)</label><input id="al-cle" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></div>';
+  }
+  h+='<p class="erreur" id="al-err" role="alert"></p>'+(sans?'<p class="aide">'+sans+' position'+(sans>1?"s":"")+' sans stop : pas d\'alerte possible.</p>':"");
+  if(!cle)h+='<details><summary>Sans clé : copier la liste à la main</summary><ol style="padding-left:20px;line-height:1.7"><li>Appuie sur <b>Copier la liste</b>.</li><li>Ouvre '+lien(g+"/settings/secrets/actions/POSITIONS","le secret POSITIONS")+' et colle la liste, ou crée-le avec '+lien(g+"/settings/secrets/actions/new","Nouveau secret")+'.</li><li>Ouvre '+lien(g+"/actions/workflows/prix.yml","Prix en direct")+' et appuie sur <b>Run workflow</b>.</li></ol>'+
+    '<div class="champ large"><label for="al-t">Liste (actions, stops et dates d\'achat)</label><textarea id="al-t" readonly rows="3" spellcheck="false">'+esc(texteAlertes())+'</textarea></div><button type="button" class="btn petit" data-act="al-copier">Copier la liste</button></details>';
+  h+='<div class="pied"><button type="button" class="btn" data-act="fermer">Fermer</button>'+(cle?'<button type="button" class="btn danger" data-act="al-retirer">Retirer la clé</button>':"")+(!cle||ENVOI.err?'<button type="button" class="btn pri" data-act="al-activer">Activer</button>':'<button type="button" class="btn pri" data-act="al-test">Envoyer un test</button>')+'</div>';
+  ouvrir(h);
+}
+function connecterCle(b,cle,neuve){
+  var er=$("#al-err"),t=texteAlertes(),lab=b.textContent;er.textContent="";
+  if(!cle)return void(er.textContent="Colle d'abord la clé GitHub.");
+  if(!window.nacl||!window.BigInt)return void(er.textContent="Ce navigateur ne permet pas l'envoi automatique.");
+  if(neuve&&t==="[]")return void(er.textContent="Aucune position avec un stop sur cet appareil. Active l'envoi sur l'appareil où tu saisis tes achats.");
+  if(ENVOI.busy)return void(er.textContent="Un envoi est en cours, réessaie dans quelques secondes.");
+  ENVOI.busy=true;b.disabled=true;b.textContent="Envoi…";
+  envoyerListe(cle,t,true).then(function(){
+    if(neuve)try{localStorage.setItem(CLE_GH,cle)}catch(e){}
+    ENVOI.busy=false;ENVOI.err=null;majBandeauAl();formAlertes();
+    $("#al-err").innerHTML='<span class="gain">C\'est envoyé. « Test réussi » doit arriver sur ton iPhone dans une à deux minutes.</span>';
+  },function(e){ENVOI.busy=false;b.disabled=false;b.textContent=lab;er.textContent="Envoi impossible : "+erreurGH(e)});
 }
 function formIO(){
   var s=lireSauv();
@@ -2155,6 +2228,9 @@ document.addEventListener("click",function(e){
   if(a==="suppr-trade"){if(confirm("Supprimer ce trade du journal ?")){P.trades=P.trades.filter(function(x){return x.id!==id});sauver();render()}return}
   if(a==="export"){formIO();return}
   if(a==="alertes"){formAlertes();return}
+  if(a==="al-activer"){connecterCle(b,$("#al-cle").value.trim(),true);return}
+  if(a==="al-test"){connecterCle(b,cleGH(),false);return}
+  if(a==="al-retirer"){if(confirm("Retirer la clé de ce navigateur ? La liste ne sera plus envoyée automatiquement.")){try{localStorage.removeItem(CLE_GH)}catch(x){}ENVOI.err=null;fermer();render()}return}
   if(a==="al-copier"){var tl=$("#al-t");tl.select();try{document.execCommand("copy")}catch(x){}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(tl.value).catch(function(){});try{localStorage.setItem(CLE_AL,tl.value)}catch(x){}b.textContent="Copié";render();return}
   if(a==="io-copier"){var ta=$("#io-t");ta.select();try{document.execCommand("copy")}catch(x){}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value);noterSauv();b.textContent="Copié";return}
   if(a==="io-importer"){
@@ -2188,8 +2264,8 @@ window.verifierMaj=verifierMaj;verifierMaj();
 var lw=innerWidth,rt=null;window.addEventListener("resize",function(){clearTimeout(rt);rt=setTimeout(function(){if(Math.abs(innerWidth-lw)>40&&(S.tab==="performance"||S.tab==="apercu"||S.tab==="simulateur")&&!($("#dlg")||{}).open){lw=innerWidth;render()}},200)});
 route();
 /* cours relus à chaque ouverture ou rechargement, et au retour sur la page (icône de l'iPhone, changement d'onglet) */
-actualiser(true);
-function retour(){if(document.visibilityState!=="hidden"&&Date.now()-(LIVE.essai||0)>60000)actualiser(true)}
+actualiser(true);planifierEnvoi();      /* envoi repris s'il avait raté */
+function retour(){if(document.visibilityState!=="hidden")planifierEnvoi();if(document.visibilityState!=="hidden"&&Date.now()-(LIVE.essai||0)>60000)actualiser(true)}
 document.addEventListener("visibilitychange",retour);window.addEventListener("pageshow",retour);
 })();
 """
@@ -2207,6 +2283,7 @@ PAGE = r"""<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <nav class="tabbar" id="tabbar" aria-label="Sections"></nav>
 <div class="tip" id="tip" hidden></div><dialog id="dlg"></dialog>
 <script>window.DATA=@@DATA@@;</script>
+<script>@@NACL@@</script>
 <script>@@JS@@</script></body></html>
 """
 
@@ -2972,7 +3049,11 @@ def construire_donnees(donnees, zones, demo, taux=None):
 def construire_rapport(donnees, zones, demo, taux=None):
     data = json.dumps(construire_donnees(donnees, zones, demo, taux), ensure_ascii=False,
                       separators=(",", ":")).replace("<", "\\u003c")
-    return (PAGE.replace("@@ICONE@@", ICONE).replace("@@CSS@@", CSS)
+    try:                                             # sans ce fichier, la page marche mais n'envoie pas la liste toute seule
+        nacl = (Path(__file__).resolve().parent / "nacl-fast.min.js").read_text(encoding="utf-8")
+    except OSError:
+        nacl = ""
+    return (PAGE.replace("@@NACL@@", nacl).replace("@@ICONE@@", ICONE).replace("@@CSS@@", CSS)
             .replace("@@DATA@@", data).replace("@@JS@@", JS))
 
 
