@@ -1,7 +1,11 @@
 name: Tableau de bord
 on:
   schedule:
-    - cron: "0 5 * * 2-6"
+    # Heures UTC (Paris : +1 h l'hiver, +2 h l'été). Trois passages, car GitHub démarre souvent en retard.
+    # Pas avant 0 h UTC : la page ne garde que les séances des jours précédents.
+    - cron: "13 1 * * 2-6"
+    - cron: "13 3 * * 2-6"
+    - cron: "43 4 * * 2-6"
   workflow_dispatch:
 permissions:
   contents: read
