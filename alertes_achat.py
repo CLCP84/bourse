@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Alertes d'achat (avec stop et objectif) : action en tendance haussière depuis des semaines, repassée sous la MM50
-(en journalier), qui forme une bougie Heikin Ashi doji = signal d'achat à court terme.
+(en journalier), qui forme une bougie Heikin Ashi doji juste après une bougie rouge = signal d'achat à court terme.
 
 Utilisation : python alertes_achat.py               envoie les alertes (NTFY_TOPIC = nom du sujet ntfy)
               python alertes_achat.py --simulation  affiche les signaux sans rien envoyer
@@ -41,12 +41,12 @@ def charger_etat():
 
 
 def trouver_signaux(donnees):
-    """Actions dont la dernière séance terminée est un doji pendant un repli sous la MM50."""
+    """Actions dont la dernière séance terminée est un doji juste après une bougie rouge, pendant un repli sous la MM50."""
     trouves = []
     for code, df in donnees.items():
         a = analyser(df)
         d = a.iloc[-1]
-        if d.signal:
+        if d.alerte:
             cours = float(df.Close.iloc[-1])
             trouves.append((code, df.index[-1].date(), cours, d, niveaux(cours, float(df.Low.iloc[-1]), float(d.mm50))))
     return sorted(trouves, key=lambda x: -x[3].hausse_avant)
