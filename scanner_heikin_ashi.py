@@ -8,6 +8,7 @@ Utilisation  : python scanner_heikin_ashi.py          (cours réels, Yahoo Finan
 Résultat     : tableau_de_bord.html (à ouvrir dans un navigateur)
 """
 import sys
+import hashlib
 import json
 import html
 from urllib.parse import quote
@@ -802,19 +803,19 @@ CSS = r""":root{color-scheme:light;
 --page:#f3f5f8;--surface:#fff;--ink:#101828;--ink2:#5b6676;--line:#e3e7ed;--chip:#edf0f4;
 --accent:#1b64be;--accent-ink:#fff;--accent-soft:#e8f0fb;
 --gain:#006c10;--gain-fill:#0aac23;--loss:#b3282a;--loss-fill:#dc3c3d;--doji:#9a5d00;--doji-fill:#f2a600;
---s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--other:#9aa3b0;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--test-b:#c2408a;--other:#9aa3b0;
 --er-bg:#e4edfb;--er-ink:#174f9c;--er-solid:#1f5fbf;--er-on:#fff;--ed-bg:#dff3ea;--ed-ink:#0a6a4d;--ed-solid:#0b7a55;--ed-on:#fff}
 @media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;
 --page:#0b0f14;--surface:#151b23;--ink:#e8edf3;--ink2:#94a0b1;--line:#252e39;--chip:#1d2631;
 --accent:#6aabf1;--accent-ink:#0b0f14;--accent-soft:#17263a;
 --gain:#53c556;--gain-fill:#0aac23;--loss:#f0705f;--loss-fill:#eb6263;--doji:#f0b04a;--doji-fill:#d28e05;
---s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--other:#5f6b7a;
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--test-b:#e24d8b;--other:#5f6b7a;
 --er-bg:#1b2f4b;--er-ink:#9cc8ff;--er-solid:#6aabf1;--er-on:#0b0f14;--ed-bg:#143629;--ed-ink:#7fdcb9;--ed-solid:#4fcf9f;--ed-on:#06231a}}
 :root[data-theme="dark"]{color-scheme:dark;
 --page:#0b0f14;--surface:#151b23;--ink:#e8edf3;--ink2:#94a0b1;--line:#252e39;--chip:#1d2631;
 --accent:#6aabf1;--accent-ink:#0b0f14;--accent-soft:#17263a;
 --gain:#53c556;--gain-fill:#0aac23;--loss:#f0705f;--loss-fill:#eb6263;--doji:#f0b04a;--doji-fill:#d28e05;
---s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--other:#5f6b7a;
+--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--test-b:#e24d8b;--other:#5f6b7a;
 --er-bg:#1b2f4b;--er-ink:#9cc8ff;--er-solid:#6aabf1;--er-on:#0b0f14;--ed-bg:#143629;--ed-ink:#7fdcb9;--ed-solid:#4fcf9f;--ed-on:#06231a}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -1043,6 +1044,9 @@ dialog::backdrop{background:rgba(8,12,18,.55)}
 .graph .ligne-i{fill:none;stroke:var(--doji-fill);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .graph .pt-i{fill:var(--doji-fill);stroke:var(--surface);stroke-width:1.5}
 .legende-o i.l-i{border-top:2px solid var(--doji-fill)}
+.graph .ligne-b{fill:none;stroke:var(--test-b);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.graph .pt-b{fill:var(--test-b);stroke:var(--surface);stroke-width:1.5}
+.legende-o i.l-b{border-top:2px solid var(--test-b)}
 .verdict-i{margin:12px 0 0;font-size:14px;line-height:1.5}
 .alerte-s{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--accent-soft);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:13.5px}
 .alerte-s span{flex:1 1 260px;min-width:0}
@@ -1873,34 +1877,38 @@ function analyseSim(Sm){
   return h+'</section>';
 }
 
-function chartTestA(Sm,A){
+function chartTests(Sm,tests){
   var cap=Sm.params.capital,id="g"+(++gid),W=chartW(),H=230,L=50,R=62,T=14,B=30,ms=function(d){return new Date(d+"T00:00:00Z").getTime()};
-  var va={};A.courbe.forEach(function(e){va[e[0]]=(e[1]/cap-1)*100});
-  var pts=[{d:Sm.debut,t:ms(Sm.debut),o:0,a:0}].concat(Sm.equity.filter(function(e){return va[e[0]]!=null}).map(function(e){return {d:e[0],t:ms(e[0]),o:(e[1]/cap-1)*100,a:va[e[0]]}}));
+  var S3=[{nom:"Règles officielles 2027",bulle:"officielles",l:"ligne-i",p:"pt-i",i:"l-i",c:Sm.equity}].concat(tests).map(function(k){k.v={};k.c.forEach(function(e){k.v[e[0]]=(e[1]/cap-1)*100});return k});
+  var pts=[{d:Sm.debut,t:ms(Sm.debut),y:S3.map(function(){return 0})}].concat(Sm.equity.filter(function(e){return S3.every(function(k){return k.v[e[0]]!=null})}).map(function(e){return {d:e[0],t:ms(e[0]),y:S3.map(function(k){return k.v[e[0]]})}}));
   if(pts.length<2)return "";
-  var f=pts[pts.length-1],t0=pts[0].t,t1=f.t,ys=[0];pts.forEach(function(p){ys.push(p.o,p.a)});
+  var f=pts[pts.length-1],t0=pts[0].t,t1=f.t,ys=[0];pts.forEach(function(p){ys=ys.concat(p.y)});
   var lo=Math.min.apply(null,ys),hi=Math.max.apply(null,ys),pad=(hi-lo)*.12||1;if(lo<0)lo-=pad;hi+=pad;
   var X=function(t){return L+(t-t0)/(t1-t0)*(W-L-R)},Y=function(v){return T+(hi-v)/(hi-lo)*(H-T-B)};
-  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Rendement cumulé : règles officielles '+pc(f.o,1)+', test A '+pc(f.a,1)+'">';
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Rendement cumulé : '+S3.map(function(k,j){return k.bulle+" "+pc(f.y[j],1)}).join(", ")+'">';
   ticks(lo,hi,4).forEach(function(v){s+='<line class="'+(v===0?"base":"grid")+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+nf(v,0)+' %</text>'});
   var ini=["J","F","M","A","M","J","J","A","S","O","N","D"],d0=new Date(t0);
   for(var i=0;i<24;i++){var tm=Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth()+i,15);if(tm>=t0&&tm<=t1)s+='<text x="'+X(tm).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+ini[new Date(tm).getUTCMonth()]+'</text>'}
-  [["o","ligne-i","pt-i"],["a","ligne-g","pt"]].forEach(function(k){
-    s+='<path class="'+k[1]+'" d="'+pts.map(function(p,i){return (i?"L":"M")+X(p.t).toFixed(1)+","+Y(p[k[0]]).toFixed(1)}).join("")+'"/><circle class="'+k[2]+'" r="4" cx="'+X(f.t).toFixed(1)+'" cy="'+Y(f[k[0]]).toFixed(1)+'"/>'});
-  var yo=Y(f.o),ya=Y(f.a),e=14-Math.abs(yo-ya);if(e>0){var sg=yo<=ya?1:-1;yo-=sg*e/2;ya+=sg*e/2}
-  s+='<text x="'+(W-R+9)+'" y="'+(yo+4).toFixed(1)+'">'+pc(f.o,2)+'</text><text x="'+(W-R+9)+'" y="'+(ya+4).toFixed(1)+'">'+pc(f.a,2)+'</text><line class="xh" y1="'+T+'" y2="'+(H-B)+'" visibility="hidden"/></svg>';
+  S3.forEach(function(k,j){
+    s+='<path class="'+k.l+'" d="'+pts.map(function(p,i){return (i?"L":"M")+X(p.t).toFixed(1)+","+Y(p.y[j]).toFixed(1)}).join("")+'"/><circle class="'+k.p+'" r="4" cx="'+X(f.t).toFixed(1)+'" cy="'+Y(f.y[j]).toFixed(1)+'"/>'});
+  var et=f.y.map(function(v){return {v:v,y:Y(v)}}).sort(function(a,b){return a.y-b.y});       // étiquettes écartées d'au moins 14 px, sans sortir du cadre
+  et.forEach(function(q,i){if(i)q.y=Math.max(q.y,et[i-1].y+14)});
+  for(var n=et.length-1;n>=0;n--)et[n].y=Math.min(et[n].y,n===et.length-1?H-B:et[n+1].y-14);
+  s+=et.map(function(q){return '<text x="'+(W-R+9)+'" y="'+(q.y+4).toFixed(1)+'">'+pc(q.v,2)+'</text>'}).join("")+'<line class="xh" y1="'+T+'" y2="'+(H-B)+'" visibility="hidden"/></svg>';
   AFTER.push(function(){var g=$("#"+id);if(!g)return;var x=g.querySelector(".xh");
     function mv(e){var b=g.getBoundingClientRect(),px=(e.clientX-b.left)/b.width*W,q=pts[0];pts.forEach(function(p){if(Math.abs(X(p.t)-px)<Math.abs(X(q.t)-px))q=p});
-      x.setAttribute("x1",X(q.t));x.setAttribute("x2",X(q.t));x.setAttribute("visibility","visible");showTip(e,fd(q.d)+" · officielles "+pc(q.o,1)+" · test A "+pc(q.a,1))}
+      x.setAttribute("x1",X(q.t));x.setAttribute("x2",X(q.t));x.setAttribute("visibility","visible");showTip(e,fd(q.d)+S3.map(function(k,j){return " · "+k.bulle+" "+pc(q.y[j],1)}).join(""))}
     g.addEventListener("pointermove",mv);g.addEventListener("pointerdown",mv);g.addEventListener("pointerleave",function(){x.setAttribute("visibility","hidden");hideTip()})});
-  return '<div class="carte" style="margin-bottom:12px"><div class="graph" id="'+id+'">'+s+'</div><div class="legende-o"><span><i class="l-i"></i>Règles officielles 2027</span><span><i class="l-r"></i>Test A</span></div></div>';
+  return '<div class="carte" style="margin-bottom:12px"><div class="graph" id="'+id+'">'+s+'</div><div class="legende-o">'+S3.map(function(k){return '<span><i class="'+k.i+'"></i>'+k.nom+'</span>'}).join("")+'</div></div>';
 }
 function blocResume(Sm){
-  var v=Sm.resume,A=ESS()?D.test_a:null;if(!v)return "";
-  var ligne=function(nom,v){return '<tr><td><b>'+nom+'</b></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'};
-  return '<section><h2>'+(A?'Règles officielles et test A':'Résultat des règles officielles')+'</h2><p class="aide" style="margin:0 0 10px">« Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise.</p>'+(A?'<p class="aide" style="margin:0 0 10px"><b>Test A :</b> mêmes signaux d\'achat et même stop, mais il vend le lendemain d\'un doji (rouge ou vert), en séance, si le cours touche le plus bas de ce doji. Le doji du signal d\'achat ne compte pas. Le reste de la page suit les règles officielles.</p>'+chartTestA(Sm,A):'')+
+  var v=Sm.resume,A=ESS()?D.test_a:null,B=ESS()?D.test_b:null,T=[];if(!v)return "";
+  if(A)T.push({nom:"Test A",bulle:"test A",l:"ligne-g",p:"pt",i:"l-r",c:A.courbe});
+  if(B)T.push({nom:"Test B",bulle:"test B",l:"ligne-b",p:"pt-b",i:"l-b",c:B.courbe});
+  var ligne=function(nom,v){return '<tr><td><b>'+nom+'</b></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+nf(v.n,v.n%1?1:0)+'</td><td>'+(v.n?nf(v.gagnants,v.gagnants%1?1:0)+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'};
+  return '<section><h2>'+(T.length?'Règles officielles'+(T.length>1?', ':' et ')+T.map(function(k){return k.bulle}).join(' et '):'Résultat des règles officielles')+'</h2><p class="aide" style="margin:0 0 10px">« Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise.</p>'+(A?'<p class="aide" style="margin:0 0 10px"><b>Test A :</b> mêmes signaux d\'achat et même stop, mais il vend le lendemain d\'un doji (rouge ou vert), en séance, si le cours touche le plus bas de ce doji. Le doji du signal d\'achat ne compte pas. Le reste de la page suit les règles officielles.</p>':'')+(B?'<p class="aide" style="margin:0 0 10px"><b>Test B :</b> une autre stratégie, sans doji. Il achète une action qui clôture au plus haut de toute son histoire et la vend quand elle recule nettement (10 fois son mouvement quotidien moyen). Il garde 20 actions au plus, à parts égales. Comme il y a trop de signaux, les actions sont tirées au sort : la page donne la moyenne de 100 tirages, qui vont de '+pc(B.mini,1)+' à '+pc(B.maxi,1)+'. Un trade dure souvent près d\'un an : environ '+nf(B.ouvertes,0)+' positions sont encore ouvertes, donc ce résultat n\'est pas acquis.</p>':'')+(T.length?chartTests(Sm,T):'')+
     '<div class="carte stat"><div class="tw"><table><tr><th>Règles</th><th>Rendement</th><th>Sans les 3 meilleurs</th><th>Dont positions ouvertes</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
-    ligne('Règles officielles 2027',v)+(A?ligne('Test A : vente au bas du doji',A):'')+'</table></div></div></section>';
+    ligne('Règles officielles 2027',v)+(A?ligne('Test A : vente au bas du doji',A):'')+(B?ligne('Test B : plus haut historique',B):'')+'</table></div></div></section>';
 }
 function detailRes(q){
   var G=D.diag||{},E=D.essai,achats=E?E.trades.concat(E.ouvertes):[],t=String(q||"").trim().toLowerCase();
@@ -2428,6 +2436,10 @@ REGLES_OFFICIELLES = {"stop_min": 0.02, "taille_fixe": 0.15, "sortie_signal": "t
 # TEST A (demandé le 30/12/2026, « Essai sur le passé » seulement) : mêmes achats et même stop, mais vente le lendemain d'un doji
 # de n'importe quelle couleur, en séance, si le cours touche le plus bas de ce doji (remplace doji rouge puis bougie rouge)
 TEST_A = dict(REGLES_OFFICIELLES, sortie_signal="bas_doji")
+# TEST B (demandé le 30/12/2026, « Essai sur le passé » seulement) : achat au plus haut de tout l'historique, stop suiveur à 10 ATR.
+# Quand il y a plus de signaux que de places, on tire au sort. Pour ne pas retenir un tirage chanceux, le test B est la moyenne
+# de `tirages` portefeuilles ; le tirage ne dépend que du numéro, du code et de la date, donc il ne change pas d'un jour à l'autre.
+TEST_B = {"places": 20, "atr": 40, "multiple": 10, "prix_min": 15, "echanges_min": 1e6, "tirages": 100}
 SEANCES_VENTE = 130          # séances gardées dans la page pour signaler les ventes officielles
 REVUE_TRADES_MIN = 40        # nombre de trades clos à atteindre pour la revue du 30 juin 2027
 PARAMS_SIM = {"capital": CAPITAL_SIM, "paliers": [[None if b == float("inf") else b, p] for b, p in PALIERS_SIM], "perte_max": PERTE_MAX_SIM,
@@ -2812,6 +2824,116 @@ def resume_test_a(donnees, analyses, taux, demo):
         return None
 
 
+def signaux_test_b(donnees, debut, demo):
+    """Pour chaque action : ouvertures, clôtures, ATR et signaux d'achat du test B depuis `debut`. Les plus hauts se cherchent dans
+    tout l'historique Yahoo (la page elle-même n'en garde que 3 ans), avec prix de l'époque >= 15 et assez d'échanges."""
+    sortie, codes = {}, list(donnees)
+    if not demo:
+        import yfinance as yf
+    for groupe in _par_marche(codes):
+        for i in range(0, len(groupe), 100):
+            lot = groupe[i:i + 100]
+            brut = None if demo else yf.download(lot, period="max", interval="1d", group_by="ticker", auto_adjust=False, actions=True, progress=False)
+            for code in lot:
+                if demo:
+                    df = donnees[code].assign(Volume=1e6, Splits=0.0)
+                else:
+                    try:
+                        df = brut[code].rename(columns={"Stock Splits": "Splits"})[["Open", "High", "Low", "Close", "Volume", "Splits"]]
+                    except KeyError:
+                        continue
+                    df = df.dropna(subset=["Open", "High", "Low", "Close"])
+                    df = df[df.index.date < dt.date.today()]
+                    if df.empty:
+                        continue
+                    suite = donnees[code][donnees[code].index > df.index[-1]]      # séances rattrapées par telecharger()
+                    if len(suite):
+                        df = pd.concat([df, suite])
+                c = df.Close
+                veille = c.shift()
+                ecart = pd.concat([df.High - df.Low, (df.High - veille).abs(), (df.Low - veille).abs()], axis=1).max(axis=1)
+                atr = ecart.rolling(TEST_B["atr"]).mean()
+                divisions = df.Splits.fillna(0).replace(0, 1.0)
+                prix_epoque = c * (divisions[::-1].cumprod()[::-1] / divisions)      # prix affiché ce jour-là, avant les divisions suivantes
+                echanges = (c * df.Volume).rolling(50, min_periods=30).mean()
+                sig = (c >= c.cummax()) & (prix_epoque >= TEST_B["prix_min"]) & (echanges >= TEST_B["echanges_min"]) & atr.notna()
+                garde = df.index >= debut - pd.Timedelta(days=15)
+                if garde.any():
+                    sortie[code] = pd.DataFrame({"o": df.Open, "c": c, "atr": atr, "sig": sig})[garde]
+    return sortie
+
+
+def simuler_test_b(cours, taux, demo, debut):
+    """Rejoue le test B : achat à l'ouverture qui suit le signal, vente à l'ouverture qui suit une clôture sous le niveau suiveur
+    (plus haut de « clôture moins 10 ATR » depuis le signal). Renvoie un portefeuille par tirage, au même format que simuler()."""
+    dates = sorted({d for df in cours.values() for d in df.index})
+    fx = taux_historique(demo, pd.DatetimeIndex(dates))
+    if fx is None:
+        fx = pd.Series(float(taux or 1.10), index=dates)
+    seances = [d for d in dates if d >= debut]
+    avant = [d for d in dates if d < debut]
+    depart = avant[-1] if avant else seances[0]
+    jours, achats = {}, {}
+    for code, df in cours.items():
+        f = 1.0 if code.endswith(".PA") else fx.reindex(df.index).values
+        niveau = df.c - TEST_B["multiple"] * df.atr
+        jours[code] = {d: x for d, x in zip(df.index, zip((df.o / f).tolist(), (df.c / f).tolist(), df.c.tolist(), niveau.tolist()))}
+        for i in np.flatnonzero(df.sig.values[:-1]):
+            if df.index[i] >= depart:
+                achats.setdefault(df.index[i + 1], []).append((code, float(niveau.iloc[i])))
+    portefeuilles = []
+    for tirage in range(TEST_B["tirages"]):
+        cash, pos, trades, equity = CAPITAL_SIM, {}, [], []
+        for d in seances:
+            total = cash + sum(p["qty"] * p["v"] for p in pos.values())
+            for code in [c for c, p in pos.items() if p["vendre"] and d in jours[c]]:
+                p = pos.pop(code)
+                net = p["qty"] * jours[code][d][0] * (1 - FRAIS_SIM)
+                cash += net
+                trades.append({"c": code, "de": p["d"], "ds": d, "eur": net - p["cout"], "pct": (net / p["cout"] - 1) * 100})
+            libres = [x for x in achats.get(d, []) if x[0] not in pos]
+            libres.sort(key=lambda x: hashlib.md5(f"{tirage}|{x[0]}|{d:%Y-%m-%d}".encode()).digest())
+            for code, niveau in libres[:TEST_B["places"] - len(pos)]:
+                cout = min(total / TEST_B["places"], cash)
+                if cout < 0.5 * total / TEST_B["places"]:
+                    break
+                cash -= cout
+                px = jours[code][d][0]
+                pos[code] = {"qty": cout / (1 + FRAIS_SIM) / px, "cout": cout, "v": px, "niveau": niveau, "vendre": False, "d": d}
+            for code, p in pos.items():
+                x = jours[code].get(d)
+                if x:
+                    p["v"], p["niveau"] = x[1], max(p["niveau"], x[3])
+                    p["vendre"] = x[2] < p["niveau"]
+            equity.append([d.strftime("%Y-%m-%d"), cash + sum(p["qty"] * p["v"] for p in pos.values())])
+        ouvertes = [{"c": c, "de": p["d"], "eur": p["qty"] * p["v"] - p["cout"], "pct": (p["qty"] * p["v"] / p["cout"] - 1) * 100} for c, p in pos.items()]
+        portefeuilles.append({"equity": equity, "trades": trades, "ouvertes": ouvertes})
+    return portefeuilles
+
+
+def resume_test_b(donnees, taux, demo):
+    """Bilan du test B sur la période d'essai : moyenne des tirages, affichée à côté des règles officielles."""
+    try:
+        debut = pd.Timestamp(ESSAI_DEMO if demo else ESSAI_DEBUT)
+        cours = signaux_test_b(donnees, debut, demo)
+        if len(cours) < 0.95 * len(donnees):
+            raise ValueError(f"historique complet reçu pour {len(cours)} actions sur {len(donnees)}")
+        P = simuler_test_b(cours, taux, demo, debut)
+        R = [resume_sim(p) for p in P]
+        moy = lambda v: round(float(np.mean(v)), 2)
+        pct = [t["pct"] for p in P for t in p["trades"]]
+        g, q = [x for x in pct if x > 0], [x for x in pct if x <= 0]
+        r = {k: moy([x[k] for x in R]) for k in ("ret", "sans3", "ouv", "dd")}
+        r.update(n=round(len(pct) / len(P), 1), gagnants=round(len(g) / len(P), 1), gain=moy(g) if g else None, perte=moy(q) if q else None,
+                 ouvertes=round(sum(len(p["ouvertes"]) for p in P) / len(P)), mini=min(x["ret"] for x in R), maxi=max(x["ret"] for x in R),
+                 courbe=[[e[0], round(float(np.mean([p["equity"][i][1] for p in P])), 2)] for i, e in enumerate(P[0]["equity"])])
+        DIAG["test_b"] = f"{len(cours)} actions, {r['ret']:+.2f} % en moyenne ({r['mini']:+.2f} à {r['maxi']:+.2f} %), {r['n']} trade(s) clos, {r['ouvertes']} position(s) ouverte(s)"
+        return r
+    except Exception as e:
+        DIAG["test_b_erreur"] = f"{type(e).__name__}: {e}"[:160]
+        return None
+
+
 DEBUT_DEMO = (dt.date.today() - dt.timedelta(days=200)).isoformat()
 ESSAI_DEMO = (dt.date.today() - dt.timedelta(days=100)).isoformat()      # en démonstration : démarre il y a 200 jours
 
@@ -2911,7 +3033,7 @@ def construire_donnees(donnees, zones, demo, taux=None):
     DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
     return {"ventes": ventes, "seances": seances, "duree_vente": REGLES_OFFICIELLES["duree_max"], "evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
-            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "test_a": resume_test_a(donnees, analyses, taux, demo), "diag": diagnostic_essai(donnees, analyses, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
+            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "test_a": resume_test_a(donnees, analyses, taux, demo), "test_b": resume_test_b(donnees, taux, demo), "diag": diagnostic_essai(donnees, analyses, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
@@ -2959,6 +3081,10 @@ def main():
         print("VERIFICATION : test A en erreur : " + DIAG["test_a_erreur"])
     elif "test_a_trades" in DIAG:
         print(f"VERIFICATION : test A depuis {ESSAI_DEBUT} : {DIAG['test_a_trades']} trade(s) clos")
+    if "test_b_erreur" in DIAG:
+        print("VERIFICATION : test B en erreur : " + DIAG["test_b_erreur"])
+    elif "test_b" in DIAG:
+        print(f"VERIFICATION : test B depuis {ESSAI_DEBUT} : {DIAG['test_b']}")
     if "diag_erreur" in DIAG:
         print("VERIFICATION : détail par action en erreur : " + DIAG["diag_erreur"])
     print(f"VERIFICATION : date du serveur (UTC) {dt.datetime.now(dt.timezone.utc):%d/%m/%Y %H:%M}")
