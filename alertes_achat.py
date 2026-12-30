@@ -16,6 +16,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import quote
 
+import alertes_vente
 from scanner_heikin_ashi import analyser, telecharger, niveaux, devise, taux_eurusd, ZONES, NOMS, SEMAINES_TENDANCE, ticker_prt
 
 SERVEUR = "https://ntfy.sh/"
@@ -106,6 +107,8 @@ def main():
         FICHIER_ETAT.write_text(json.dumps(etat[-500:], indent=0))
         if not topic and nouveaux:
             print("(NTFY_TOPIC non défini : aucune notification envoyée.)")
+        if not alertes_vente.lancer(donnees):
+            sys.exit(1)
 
 
 if __name__ == "__main__":

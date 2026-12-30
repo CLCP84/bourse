@@ -26,10 +26,24 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install yfinance pandas
+      - name: Reprendre la mémoire des alertes de vente déjà envoyées
+        uses: actions/cache/restore@v5
+        with:
+          path: etat_ventes
+          key: ventes-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ventes-
       - run: python alertes_achat.py ${{ inputs.test && '--test' || '' }}
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          POSITIONS: ${{ secrets.POSITIONS }}
+      - name: Garder la mémoire des alertes de vente déjà envoyées
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: etat_ventes
+          key: ventes-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Enregistrer les alertes déjà envoyées
+        if: always()                # même si la vérification des ventes a échoué
         run: |
           git config user.name "github-actions"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
