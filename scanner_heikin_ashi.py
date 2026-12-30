@@ -1873,10 +1873,32 @@ function analyseSim(Sm){
   return h+'</section>';
 }
 
+function chartTestA(Sm,A){
+  var cap=Sm.params.capital,id="g"+(++gid),W=chartW(),H=230,L=50,R=62,T=14,B=30,ms=function(d){return new Date(d+"T00:00:00Z").getTime()};
+  var va={};A.courbe.forEach(function(e){va[e[0]]=(e[1]/cap-1)*100});
+  var pts=[{d:Sm.debut,t:ms(Sm.debut),o:0,a:0}].concat(Sm.equity.filter(function(e){return va[e[0]]!=null}).map(function(e){return {d:e[0],t:ms(e[0]),o:(e[1]/cap-1)*100,a:va[e[0]]}}));
+  if(pts.length<2)return "";
+  var f=pts[pts.length-1],t0=pts[0].t,t1=f.t,ys=[0];pts.forEach(function(p){ys.push(p.o,p.a)});
+  var lo=Math.min.apply(null,ys),hi=Math.max.apply(null,ys),pad=(hi-lo)*.12||1;if(lo<0)lo-=pad;hi+=pad;
+  var X=function(t){return L+(t-t0)/(t1-t0)*(W-L-R)},Y=function(v){return T+(hi-v)/(hi-lo)*(H-T-B)};
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Rendement cumulé : règles officielles '+pc(f.o,1)+', test A '+pc(f.a,1)+'">';
+  ticks(lo,hi,4).forEach(function(v){s+='<line class="'+(v===0?"base":"grid")+'" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+nf(v,0)+' %</text>'});
+  var ini=["J","F","M","A","M","J","J","A","S","O","N","D"],d0=new Date(t0);
+  for(var i=0;i<24;i++){var tm=Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth()+i,15);if(tm>=t0&&tm<=t1)s+='<text x="'+X(tm).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+ini[new Date(tm).getUTCMonth()]+'</text>'}
+  [["o","ligne-i","pt-i"],["a","ligne-g","pt"]].forEach(function(k){
+    s+='<path class="'+k[1]+'" d="'+pts.map(function(p,i){return (i?"L":"M")+X(p.t).toFixed(1)+","+Y(p[k[0]]).toFixed(1)}).join("")+'"/><circle class="'+k[2]+'" r="4" cx="'+X(f.t).toFixed(1)+'" cy="'+Y(f[k[0]]).toFixed(1)+'"/>'});
+  var yo=Y(f.o),ya=Y(f.a),e=14-Math.abs(yo-ya);if(e>0){var sg=yo<=ya?1:-1;yo-=sg*e/2;ya+=sg*e/2}
+  s+='<text x="'+(W-R+9)+'" y="'+(yo+4).toFixed(1)+'">'+pc(f.o,2)+'</text><text x="'+(W-R+9)+'" y="'+(ya+4).toFixed(1)+'">'+pc(f.a,2)+'</text><line class="xh" y1="'+T+'" y2="'+(H-B)+'" visibility="hidden"/></svg>';
+  AFTER.push(function(){var g=$("#"+id);if(!g)return;var x=g.querySelector(".xh");
+    function mv(e){var b=g.getBoundingClientRect(),px=(e.clientX-b.left)/b.width*W,q=pts[0];pts.forEach(function(p){if(Math.abs(X(p.t)-px)<Math.abs(X(q.t)-px))q=p});
+      x.setAttribute("x1",X(q.t));x.setAttribute("x2",X(q.t));x.setAttribute("visibility","visible");showTip(e,fd(q.d)+" · officielles "+pc(q.o,1)+" · test A "+pc(q.a,1))}
+    g.addEventListener("pointermove",mv);g.addEventListener("pointerdown",mv);g.addEventListener("pointerleave",function(){x.setAttribute("visibility","hidden");hideTip()})});
+  return '<div class="carte" style="margin-bottom:12px"><div class="graph" id="'+id+'">'+s+'</div><div class="legende-o"><span><i class="l-i"></i>Règles officielles 2027</span><span><i class="l-r"></i>Test A</span></div></div>';
+}
 function blocResume(Sm){
   var v=Sm.resume,A=ESS()?D.test_a:null;if(!v)return "";
   var ligne=function(nom,v){return '<tr><td><b>'+nom+'</b></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+v.n+'</td><td>'+(v.n?v.gagnants+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'};
-  return '<section><h2>'+(A?'Règles officielles et test A':'Résultat des règles officielles')+'</h2><p class="aide" style="margin:0 0 10px">« Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise.</p>'+(A?'<p class="aide" style="margin:0 0 10px"><b>Test A :</b> mêmes signaux d\'achat et même stop, mais il vend le lendemain d\'un doji (rouge ou vert), en séance, si le cours touche le plus bas de ce doji. Le doji du signal d\'achat ne compte pas. Le reste de la page suit les règles officielles.</p>':'')+
+  return '<section><h2>'+(A?'Règles officielles et test A':'Résultat des règles officielles')+'</h2><p class="aide" style="margin:0 0 10px">« Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise.</p>'+(A?'<p class="aide" style="margin:0 0 10px"><b>Test A :</b> mêmes signaux d\'achat et même stop, mais il vend le lendemain d\'un doji (rouge ou vert), en séance, si le cours touche le plus bas de ce doji. Le doji du signal d\'achat ne compte pas. Le reste de la page suit les règles officielles.</p>'+chartTestA(Sm,A):'')+
     '<div class="carte stat"><div class="tw"><table><tr><th>Règles</th><th>Rendement</th><th>Sans les 3 meilleurs</th><th>Dont positions ouvertes</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
     ligne('Règles officielles 2027',v)+(A?ligne('Test A : vente au bas du doji',A):'')+'</table></div></div></section>';
 }
@@ -2780,7 +2802,9 @@ def simulation(donnees, analyses, taux, demo, essai=False):
 def resume_test_a(donnees, analyses, taux, demo):
     """Bilan du test A sur la période d'essai, affiché à côté des règles officielles."""
     try:
-        r = resume_sim(simuler(donnees, analyses, taux, demo, ESSAI_DEMO if demo else ESSAI_DEBUT, TEST_A))
+        s = simuler(donnees, analyses, taux, demo, ESSAI_DEMO if demo else ESSAI_DEBUT, TEST_A)
+        r = resume_sim(s)
+        r["courbe"] = s["equity"]
         DIAG["test_a_trades"] = r["n"]
         return r
     except Exception as e:
