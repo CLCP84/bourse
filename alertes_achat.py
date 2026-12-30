@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Alertes d'achat (avec stop et objectif) : action en tendance haussière depuis des semaines, repassée sous la MM50
-(en journalier), qui forme une bougie Heikin Ashi doji juste après une bougie rouge = signal d'achat à court terme.
+"""Alertes d'achat (avec stop et objectif) selon les conditions d'achat des règles officielles 2027 du simulateur :
+tendance haussière sur 6 mois et sur 6 semaines, repli sous la MM50 (en journalier), puis bougie Heikin Ashi doji.
 
 Utilisation : python alertes_achat.py               envoie les alertes (NTFY_TOPIC = nom du sujet ntfy)
               python alertes_achat.py --simulation  affiche les signaux sans rien envoyer
@@ -41,7 +41,7 @@ def charger_etat():
 
 
 def trouver_signaux(donnees):
-    """Actions dont la dernière séance terminée est un doji juste après une bougie rouge, pendant un repli sous la MM50."""
+    """Actions dont la dernière séance terminée est un signal d'achat des règles officielles 2027 (colonne « alerte », comme le simulateur)."""
     trouves = []
     for code, df in donnees.items():
         a = analyser(df)
@@ -61,7 +61,9 @@ def message(code, date, cours, d, n, taux=None):
              f"Avant le repli : {d.hausse_avant:+.0f} % sur {SEMAINES_TENDANCE} semaines.\n"
              f"Clôture {cours:.2f} {dv} · {ZONES.get(code, '')}\n"
              f"Stop {n['stop']:.2f} {dv} (−{n['risque_pct']:.1f} %) · Objectif MM50 {n['objectif']:.2f} {dv} (+{n['gain_pct']:.1f} %)\n"
-             f"Gain/risque {n['ratio']:.1f} : {n['verdict']}")
+             + (f"À l'ouverture : acheter seulement entre {n['ouv_min']:.2f} et {n['objectif']:.2f} {dv}\n" if n["ouv_min"] < n["objectif"]
+                else "Pas d'achat selon les règles 2027 : stop trop proche de la MM50\n")
+             + f"Gain/risque {n['ratio']:.1f} : {n['verdict']}")
     if taux and dv == "$":
         texte += (f"\nEn euros (1 € = {taux:.4f} $) : cours ≈ {cours / taux:.2f} € · stop ≈ {n['stop'] / taux:.2f} € "
                   f"· objectif ≈ {n['objectif'] / taux:.2f} €")
