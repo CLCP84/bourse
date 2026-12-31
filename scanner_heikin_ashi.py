@@ -1219,12 +1219,15 @@ function etatLive(){
   if(LIVE.err)h+='<div class="sous perte" role="status">'+esc(LIVE.err)+'</div>';
   return h;
 }
+/* « Sur la séance » : de 0 h à 23 h 59 (heure de Paris). Une action ne compte que si son dernier cours date d'aujourd'hui ;
+   avant l'ouverture de sa Bourse elle vaut 0, après la fermeture sa variation reste jusqu'à minuit. Sans cours en direct : inconnu. */
+var duJour=function(L){return !!L&&L.jour!==""&&L.jour===jourParis(Date.now()/1000)};
 var fxOf=function(p){return p.dev==="$"?(D.taux||p.taux||null):1};
 function valeur(p){
   var L=LIVE.px[p.code],k=L?[L.px,L.prev,L.date]:cours(p.code),nat=k?k[0]:(p.manuel!=null?p.manuel:null);
   if(nat==null)return null;
   var fx=fxOf(p);if(!fx)return {nat:nat,noFx:true};
-  var cur=nat/fx,cost=p.qty*p.pru+(p.frais||0),val=p.qty*cur,prev=k?k[1]:null;
+  var cur=nat/fx,cost=p.qty*p.pru+(p.frais||0),val=p.qty*cur,prev=L?(duJour(L)?L.prev:nat):null;
   return {nat:nat,cur:cur,value:val,cost:cost,latent:val-cost,latentPct:cost?(val-cost)/cost*100:0,
     day:prev!=null?p.qty*(nat-prev)/fx:null,dayPct:prev?(nat/prev-1)*100:null,date:k?k[2]:null,manuel:!k,live:!!L};
 }
@@ -1265,7 +1268,7 @@ function totaux(){
   var rows=P.positions.map(function(p){return {p:p,v:valeur(p)}}),ok=rows.filter(function(r){return r.v&&!r.v.noFx});
   var val=sum(ok.map(function(r){return r.v.value})),cost=sum(ok.map(function(r){return r.v.cost}));
   var jr=ok.filter(function(r){return r.v.day!=null});
-  return {rows:rows,ok:ok,val:val,cost:cost,latent:val-cost,pct:cost?(val-cost)/cost*100:0,day:sum(jr.map(function(r){return r.v.day})),
+  return {rows:rows,ok:ok,val:val,cost:cost,latent:val-cost,pct:cost?(val-cost)/cost*100:0,day:jr.length?sum(jr.map(function(r){return r.v.day})):null,
     manquants:rows.length-ok.length};
 }
 function statsTrades(){
@@ -1421,7 +1424,7 @@ function vueApercu(){
   var h='<div class="tete"><div><h1>Aperçu</h1><div class="sous">Clôture du '+esc(D.seance)+' · mis à jour le '+esc(D.maj)+'</div>'+(vide?"":etatLive())+'</div></div>';
   if(D.demo)h+='<div class="demo">Mode démo : cours fictifs, ne pas utiliser pour investir.</div>';
   h+='<div class="kpis">'+
-    tuile("Valeur du portefeuille",vide?"—":eur(T.val),vide?"Aucune position":(T.day?pc(T.day/(T.val-T.day||1)*100)+" ("+eurS(T.day)+") sur la séance":(LIVE.t?"Avec les cours actualisés":"Cours de la dernière clôture")),"")+
+    tuile("Valeur du portefeuille",vide?"—":eur(T.val),vide?"Aucune position":(T.day!=null?pc(T.day/(T.val-T.day||1)*100)+" ("+eurS(T.day)+") sur la séance":(LIVE.t?"Avec les cours actualisés":"Cours de la dernière clôture")),"")+
     tuile("Gain ou perte latent",vide?"—":eurS(T.latent),vide?"":pc(T.pct)+" sur "+eur(T.cost,0)+" investis",cl(T.latent))+
     tuile("Gain ou perte réalisé",st?eurS(st.total):"—",st?st.n+" trade"+(st.n>1?"s":"")+" clôturé"+(st.n>1?"s":""):"Aucun trade clôturé",st?cl(st.total):"")+
     tuile("Signaux du jour",D.signaux.length,D.repli.length+" action"+(D.repli.length>1?"s":"")+" en repli sous la MM50","")+'</div>';
@@ -1510,7 +1513,7 @@ function vuePortefeuille(){
     h+='<div class="vide"><b>Aucune position pour l\'instant</b>Ajoute une action que tu as achetée : tu verras son gain ou sa perte, son stop et son objectif.<br><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button></div>';
   }else{
     h+='<div class="kpis">'+tuile("Investi",eur(T.cost,0),T.rows.length+" position"+(T.rows.length>1?"s":""),"")+tuile("Valeur",eur(T.val,0),(LIVE.t?"Avec les cours actualisés":"À la dernière clôture"),"")+
-      tuile("Gain ou perte latent",eurS(T.latent,0),pc(T.pct),cl(T.latent))+tuile("Sur la séance",T.day?eurS(T.day,0):"—",T.day?pc(T.day/(T.val-T.day||1)*100):"",cl(T.day))+'</div>';
+      tuile("Gain ou perte latent",eurS(T.latent,0),pc(T.pct),cl(T.latent))+tuile("Sur la séance",T.day!=null?eurS(T.day,0):"—",T.day!=null?pc(T.day/(T.val-T.day||1)*100):"",cl(T.day))+'</div>';
     if(T.manquants)h+='<p class="aide" style="margin-top:10px">'+T.manquants+' position'+(T.manquants>1?"s":"")+' sans cours ou sans taux : non comptée'+(T.manquants>1?"s":"")+' dans les totaux.</p>';
     if(T.ok.length>1)h+='<section style="margin-top:20px"><h2>Répartition</h2><div class="carte">'+repartition(T.ok)+'</div></section>';
     var rows=T.rows.slice().sort(function(a,b){return (b.v&&b.v.value||0)-(a.v&&a.v.value||0)});
@@ -2330,6 +2333,9 @@ route();
 actualiser(true);planifierEnvoi();      /* envoi repris s'il avait raté */
 function retour(){if(document.visibilityState!=="hidden")planifierEnvoi();if(document.visibilityState!=="hidden"&&Date.now()-(LIVE.essai||0)>60000)actualiser(true)}
 document.addEventListener("visibilitychange",retour);window.addEventListener("pageshow",retour);
+/* page laissée ouverte à minuit : « Sur la séance » repart de 0 */
+var jourVu=jourParis(Date.now()/1000);
+setInterval(function(){var j=jourParis(Date.now()/1000);if(j!==jourVu){jourVu=j;actualiser(true)}},30000);
 })();
 """
 
