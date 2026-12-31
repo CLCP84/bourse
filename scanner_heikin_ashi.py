@@ -1175,7 +1175,7 @@ function actualiser(auto){
       var ok=0;
       codes.forEach(function(c){var e=C[c];if(e&&e.p>0){LIVE.px[c]={px:e.p,prev:e.v>0?e.v:null,date:e.t?hParis(e.t):"",bas:e.b>0?e.b:null,jour:e.t?jourParis(e.t):""};ok++}});
       var fx=C["EURUSD=X"];
-      if(fx&&fx.p>0.5&&fx.p<2.5&&P.positions.some(function(p){return p.dev==="$"})){D.taux=fx.p;LIVE.fx=true}
+      if(fx&&fx.p>0.5&&fx.p<2.5){D.taux=fx.p;LIVE.fx=true}
       LIVE.busy=false;LIVE.n=codes.length;LIVE.ok=ok;LIVE.gen=j.genere||null;
       if(ok>0)LIVE.t=Date.now();
       LIVE.err=ok===0?"Aucune de tes actions n'est dans le fichier des cours.":(ok<codes.length?(codes.length-ok)+" action(s) absente(s) du fichier : leur cours reste celui de la dernière clôture.":null);
@@ -1505,17 +1505,34 @@ function cartePos(r){
   h+='</dl>'+(p.note?blocCom("Commentaire d'achat",p.note):"")+'<div class="actions" style="margin-top:2px"><button type="button" class="btn pri petit" data-act="vendre" data-id="'+p.id+'">Vendre</button><button type="button" class="btn petit" data-act="modifier" data-id="'+p.id+'">Modifier</button>'+btns(p.code)+'</div></article>';
   return h;
 }
+/* convertisseur euro-dollar : on tape dans une case, l'autre se remplit. La saisie est gardée si la page se redessine. */
+var CONV={de:"e",v:"100"};
+function lireConv(t){t=String(t).replace(/[\s€$]/g,"").replace(",",".");return /^(\d+\.?\d*|\.\d+)$/.test(t)?parseFloat(t):null}
+function convAutre(){var v=lireConv(CONV.v);return v==null?"":nf(CONV.de==="e"?v*D.taux:v/D.taux)}
+function convTaux(){return '1 € = '+nf(D.taux,4)+' $ · 1 $ = '+nf(1/D.taux,4)+' €. '+(LIVE.fx&&LIVE.gen?'Taux publié à '+hm(LIVE.gen):'Taux de la dernière clôture')+', hors frais de change de ton courtier.'}
+function convertisseur(){
+  var h='<section style="margin-top:20px"><h2>Convertisseur euro-dollar</h2><div class="carte">';
+  if(!D.taux)return h+'<p class="aide" style="margin:0">Taux EUR/USD indisponible pour le moment.</p></div></section>';
+  AFTER.push(function(){
+    var e=$("#cv-e"),d=$("#cv-d");if(!e||!d)return;
+    function lier(de,src,dst){src.addEventListener("input",function(){CONV.de=de;CONV.v=src.value;dst.value=convAutre();$("#cv-taux").textContent=convTaux()})}
+    lier("e",e,d);lier("d",d,e);
+  });
+  function champ(k,lab){return '<div class="champ"><label for="cv-'+k+'">'+lab+'</label><input id="cv-'+k+'" type="text" inputmode="decimal" autocomplete="off" style="font-size:16px" value="'+esc(CONV.de===k?CONV.v:convAutre())+'"></div>'}
+  return h+'<div class="champs" style="margin:0 0 12px;grid-template-columns:repeat(2,minmax(0,1fr))">'+champ("e","Euros (€)")+champ("d","Dollars ($)")+'</div><p class="aide" style="margin:0" id="cv-taux">'+convTaux()+'</p></div></section>';
+}
 function vuePortefeuille(){
   var T=totaux();
   var h='<div class="tete"><div><h1>Portefeuille</h1>'+etatLive()+'</div><div class="actions" style="margin:0"><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button><button type="button" class="btn" data-act="live"'+(LIVE.busy?" disabled":"")+'>'+(LIVE.busy?"Actualisation…":"Actualiser les cours")+'</button><button type="button" class="btn" data-act="alertes">Alertes iPhone</button><button type="button" class="btn" data-act="export">Exporter ou importer</button></div></div>';
   h+='<div id="al-bandeau">'+bandeauAlertes()+'</div>'+bandeauSauv();
   if(!P.positions.length){
-    h+='<div class="vide"><b>Aucune position pour l\'instant</b>Ajoute une action que tu as achetée : tu verras son gain ou sa perte, son stop et son objectif.<br><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button></div>';
+    h+='<div class="vide"><b>Aucune position pour l\'instant</b>Ajoute une action que tu as achetée : tu verras son gain ou sa perte, son stop et son objectif.<br><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button></div>'+convertisseur();
   }else{
     h+='<div class="kpis">'+tuile("Investi",eur(T.cost,0),T.rows.length+" position"+(T.rows.length>1?"s":""),"")+tuile("Valeur",eur(T.val,0),(LIVE.t?"Avec les cours actualisés":"À la dernière clôture"),"")+
       tuile("Gain ou perte latent",eurS(T.latent,0),pc(T.pct),cl(T.latent))+tuile("Sur la séance",T.day!=null?eurS(T.day,0):"—",T.day!=null?pc(T.day/(T.val-T.day||1)*100):"",cl(T.day))+'</div>';
     if(T.manquants)h+='<p class="aide" style="margin-top:10px">'+T.manquants+' position'+(T.manquants>1?"s":"")+' sans cours ou sans taux : non comptée'+(T.manquants>1?"s":"")+' dans les totaux.</p>';
     if(T.ok.length>1)h+='<section style="margin-top:20px"><h2>Répartition</h2><div class="carte">'+repartition(T.ok)+'</div></section>';
+    h+=convertisseur();
     var rows=T.rows.slice().sort(function(a,b){return (b.v&&b.v.value||0)-(a.v&&a.v.value||0)});
     h+='<section><h2>Positions <span class="n">'+rows.length+'</span></h2><div class="grille">'+rows.map(cartePos).join("")+'</div></section>';
   }
