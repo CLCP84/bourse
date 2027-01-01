@@ -70,6 +70,40 @@ for _zone, _liste in EUROPE.items():
     for _code in _liste.split():
         ZONES[_code] = f"{ZONES[_code]} + {_zone}" if _code in ZONES else _zone
 
+# Marqueur « PEA » des fiches (établi le 01/01/2027). Critères officiels (BOI-RPPM-RCM-40-50-20-20, § 260 à 295) : siège de la société dans
+# l'Union européenne, en Norvège, en Islande ou au Liechtenstein, et impôt sur les sociétés normal. La Bourse de cotation ne compte pas.
+# Foncières cotées (SIIC et équivalents européens) exclues. Une action absente des deux listes n'a pas de marqueur : toute nouvelle action
+# doit donc y être ajoutée à la main, après vérification de son siège.
+PEA = set("""
+AC.PA AI.PA AIR.PA ALO.PA MT.PA CS.PA BNP.PA EN.PA CAP.PA CA.PA ACA.PA BN.PA DSY.PA EDEN.PA ENGI.PA EL.PA ERF.PA RMS.PA KER.PA LR.PA OR.PA MC.PA ML.PA
+ORA.PA RI.PA PUB.PA RNO.PA SAF.PA SGO.PA SAN.PA SU.PA GLE.PA STLAP.PA STMPA.PA HO.PA TTE.PA VIE.PA DG.PA BVI.PA ENX.PA FGR.PA ADP.PA AF.PA AKE.PA
+AMUN.PA AYV.PA BIM.PA BOL.PA COFA.PA AM.PA DEC.PA DIM.PA ELIS.PA ERA.PA ETL.PA EXA.PA FDJU.PA FRVIA.PA GTT.PA IDL.PA IPN.PA IPS.PA MF.PA MMT.PA NEX.PA
+NK.PA NXI.PA OVH.PA QDT.PA RCO.PA RUI.PA RXL.PA SCR.PA SK.PA SOI.PA SOP.PA SPIE.PA SW.PA TEP.PA TFI.PA TKO.PA TRI.PA UBI.PA VK.PA VRLA.PA WLN.PA
+ATO.PA CLARI.PA BEN.PA VIRP.PA ASML AKRBP.OL AKER.OL BNOR.OL DNB.OL EQNR.OL GJF.OL KOG.OL KMAR.OL MOWI.OL NAS.OL NOD.OL NHY.OL ORK.OL SALM.OL STB.OL
+SUBC.OL TEL.OL TGS.OL TOM.OL VAR.OL VEND.OL YAR.OL ARGX.BR UCB.BR KBC.BR ABI.BR AGS.BR ELI.BR ACKB.BR SYENS.BR GBLB.BR LOTB.BR UMI.BR DIE.BR SOF.BR
+AZE.BR APAM.AS SOLB.BR MELE.BR EBS.VI VER.VI OMV.VI BG.VI ANDR.VI WIE.VI VOE.VI RBI.VI POS.VI CAI.VI EVN.VI ATS.VI POST.VI VIG.VI LNZ.VI UQA.VI MMK.VI
+CPI.VI STR.VI DOC.VI ADYEN.AS AD.AS AKZA.AS MT.AS ASM.AS ASRNL.AS BESI.AS EXO.AS HEIA.AS IMCD.AS INGA.AS KPN.AS NN.AS PHIA.AS PRX.AS RAND.AS UMG.AS
+WKL.AS SBMO.AS AALB.AS BCP.LS EDP.LS GALP.LS EDPR.LS SON.LS JMT.LS RENE.LS NOS.LS NVG.LS CTT.LS EGL.LS SEM.LS COR.LS ALTR.LS IBS.LS TDSA.LS ALPHA.AT
+BELA.AT EUROB.AT ELLAKTOR.AT VIO.AT AEGN.AT EYDAP.AT OTOEL.AT TPEIR.AT FOYRK.AT GEKTERNA.AT ELHA.AT EXAE.AT ELPE.AT HTO.AT INTRK.AT AKTR.AT BYLOT.AT
+AVAX.AT KRI.AT LAMDA.AT MOH.AT ETE.AT PPA.AT PPC.AT QUEST.AT SAR.AT OLTH.AT EYAPS.AT PLAT.AT CREDIA.AT EKTER.AT ALMY.AT YKNOT.AT PROF.AT LAVI.AT
+CENER.AT ADMIE.AT PERF.AT TITC.AT INTEK.AT REALCONS.AT DIMAND.AT OPTIMA.AT AIA.AT BOCHGR.AT AEM.AT FAIS.AT QLCO.AT DCC.L IAG.MC A2A.MI AMP.MI AVIO.MI
+AZM.MI BGN.MI BMED.MI BMPS.MI BAMI.MI BPE.MI BC.MI BZU.MI CPR.MI ENEL.MI ENI.MI RACE.MI FCT.MI FBK.MI G.MI HER.MI ISP.MI INW.MI IG.MI LDO.MI LTMC.MI
+MB.MI MONC.MI NEXI.MI PIRC.MI PST.MI PRY.MI SPM.MI SRG.MI TPRO.MI TIT.MI TEN.MI TRN.MI UCG.MI UNI.MI ADDT-B.ST ALFA.ST ASSA-B.ST ATCO-A.ST BOL.ST
+EPI-A.ST EQT.ST ERIC-B.ST ESSITY-B.ST EVO.ST HM-B.ST HEXA-B.ST LIFCO-B.ST NIBE-B.ST NDA-FI.HE SAAB-B.ST SAND.ST SEB-A.ST SKA-B.ST SKF-B.ST SCA-B.ST
+SHB-A.ST SWED-A.ST TEL2-B.ST TELIA.ST VOLV-B.ST A5G.IR BIRG.IR C5H.IR EG7.IR GL9.IR GVR.IR KMR.L KRZ.IR KRX.IR OIZ.IR PTSB.IR RYA.IR UPR.IR SAN.MC
+IBE.MC BBVA.MC ITX.MC CABK.MC FER.MC AMS.MC AENA.MC ACS.MC TEF.MC CLNX.MC REP.MC SAB.MC ELE.MC BKT.MC ANA.MC RED.MC MAP.MC IDR.MC UNI.MC NTGY.MC
+GRF.MC FDR.MC ENG.MC LOG.MC SCYR.MC ACX.MC PUIG.MC ROVI.MC SLR.MC TRE.MC MAERSK-B.CO ALSYDB.CO AMBU-B.CO CARL-B.CO COLO-B.CO DANSKE.CO DEMANT.CO
+DSV.CO FLS.CO GMAB.CO GN.CO ISS.CO JYSK.CO NKT.CO NOVO-B.CO NSIS-B.CO PNDORA.CO ROCK-B.CO RBREW.CO TRYG.CO VWS.CO ZEAL.CO ORSTED.CO BITTI.HE ELISA.HE
+FORTUM.HE HIAB.HE HUH1V.HE KEMIRA.HE KESKOB.HE LUMO.HE KNEBV.HE KCR.HE MANTA.HE METSO.HE NESTE.HE NOKIA.HE TYRES.HE ORNBV.HE OUT1V.HE QTCOM.HE
+SAMPO.HE STERV.HE TIETO.HE UPM.HE VALMT.HE WRT1V.HE ADS.DE ALV.DE BAS.DE BAYN.DE BEI.DE BMW.DE BNR.DE CBK.DE CON.DE DTG.DE DBK.DE DB1.DE DHL.DE DTE.DE
+EOAN.DE FRE.DE FME.DE G1A.DE HNR1.DE HEI.DE HOT.DE IFX.DE MBG.DE MRK.DE MTX.DE MUV2.DE QIA.DE RHM.DE RWE.DE SAP.DE G24.DE SIE.DE ENR.DE SHL.DE SY1.DE
+VNA.DE ZAL.DE
+""".split())
+# Siège dans la zone, mais un point reste à confirmer par le courtier : certificats au lieu d'actions (SESG.PA, ABN.AS), actions de préférence
+# (VOW3.DE, HEN3.DE), régime fiscal particulier (FRO.OL, HAUTO.OL, INDU-C.ST, INVE-B.ST, GRP.L), sociétés irlandaises ou
+# néerlandaises cotées seulement aux États-Unis (souvent refusées par les courtiers ; LIN et PNR paient leur impôt au Royaume-Uni).
+PEA_A_VERIFIER = set("SESG.PA ACN ALLE AON CRH ETN JCI LIN LYB MDT NXPI PNR STX SW STE TEL TT WTW FRO.OL HAUTO.OL ABN.AS INDU-C.ST INVE-B.ST GRP.L HEN3.DE VOW3.DE".split())
+
 # Bourses : fin du code Yahoo -> (devise de cotation, fuseau horaire, heure de clôture officielle). "US" : codes sans suffixe.
 MARCHES = {
     "PA": ("€", "Europe/Paris", (17, 35)), "US": ("$", "America/New_York", (16, 0)),
@@ -1463,6 +1497,7 @@ a.nom:hover{color:var(--lien)}
 .tick{font-size:12.5px;font-weight:550;color:var(--ink2)}
 .tag{font-size:12px;color:var(--ink2);background:var(--chip);border-radius:999px;padding:1px 9px}
 .tag.new{background:var(--er-solid);color:var(--er-on);font-weight:600}
+.tag.pea{background:none;color:var(--lien);box-shadow:inset 0 0 0 1px var(--lien);font-weight:600}
 .px{text-align:right;white-space:nowrap}
 .px b{display:block;font-size:20px;line-height:1.2;letter-spacing:-.015em}
 .px small{display:block;color:var(--ink2);font-size:13px}
@@ -1683,6 +1718,8 @@ var pill=function(v,txt){return '<span class="pill '+(v>0?"g":(v<0?"p":""))+'">'
 
 var NOM=function(c){return D.noms[c]||c};
 var TICK=function(c){return D.ticks[c]||c.replace(/\.PA$/,"")};
+/* marqueur PEA des fiches : 1 = éligible, 2 = à vérifier auprès du courtier, absent = non éligible ou inconnu */
+var PEA=function(c){var e=(D.pea||{})[c];return e===1?'<span class="tag pea">PEA</span>':(e===2?'<span class="tag">PEA à vérifier</span>':"")};
 var AUTRES="Autre Europe";
 var ZONE=function(c){return D.zones[c]||""};
 var ORDRE=D.ordre;
@@ -1966,7 +2003,7 @@ function carteSignal(s){
   var c=s.c,d=dev(c),k=cours(c),prix=k?k[0]:null;
   var aria="Stop "+np(s.stop)+" "+d+", cours "+np(prix)+" "+d+", objectif "+np(s.obj)+" "+d;
   var z=ZONE(c);
-  return '<article class="pos t-'+verdict(s.ratio)[0]+'"><header><div class="id"><a class="nom" href="'+yahoo(c)+'" target="_blank" rel="noopener">'+esc(NOM(c))+'</a><span class="tick">'+esc(TICK(c))+'</span>'+(/\+/.test(z)?'<span class="tag">'+esc(z)+'</span>':"")+(s.nv?'<span class="tag new">Nouveau</span>':"")+'</div>'+
+  return '<article class="pos t-'+verdict(s.ratio)[0]+'"><header><div class="id"><a class="nom" href="'+yahoo(c)+'" target="_blank" rel="noopener">'+esc(NOM(c))+'</a><span class="tick">'+esc(TICK(c))+'</span>'+PEA(c)+(/\+/.test(z)?'<span class="tag">'+esc(z)+'</span>':"")+(s.nv?'<span class="tag new">Nouveau</span>':"")+'</div>'+
     '<div class="px"><b>'+np(prix)+" "+d+'</b>'+(eqv(prix,d)?'<small>≈ '+eqv(prix,d)+'</small>':'')+(k?'<small>clôture du '+esc(k[2])+'</small>':'')+'</div></header>'+
     '<div>'+pill(s.p20,pc(s.p20)+" en 20 séances")+'</div>'+evtChips(c)+
     jauge({stop:s.stop,obj:s.obj,prix:prix,dv:d,aria:aria})+
@@ -2067,7 +2104,7 @@ function listes(){
 
 var eqP=function(p,x){var f=fxOf(p);return p.dev!=='€'&&f?eur(x/f):''};
 function cartePos(r){
-  var p=r.p,v=r.v,d=p.dev,e=v?etatPos(p,v):null,k=cours(p.code),h='<article class="pos'+(e==="ko"?" t-ko":v&&!v.noFx?(v.latent>0?" t-ok":v.latent<0?" t-ko":""):"")+'"><header><div class="id"><a class="nom" href="'+yahoo(p.code)+'" target="_blank" rel="noopener">'+esc(p.nom||NOM(p.code))+'</a><span class="tick">'+esc(p.tick||TICK(p.code))+'</span></div>';
+  var p=r.p,v=r.v,d=p.dev,e=v?etatPos(p,v):null,k=cours(p.code),h='<article class="pos'+(e==="ko"?" t-ko":v&&!v.noFx?(v.latent>0?" t-ok":v.latent<0?" t-ko":""):"")+'"><header><div class="id"><a class="nom" href="'+yahoo(p.code)+'" target="_blank" rel="noopener">'+esc(p.nom||NOM(p.code))+'</a><span class="tick">'+esc(p.tick||TICK(p.code))+'</span>'+PEA(p.code)+'</div>';
   if(v&&!v.noFx)h+='<div class="px"><b>'+eur(v.value)+'</b><small class="'+cl(v.latent)+'">'+eurS(v.latent)+" ("+pc(v.latentPct)+')</small></div>';
   else h+='<div class="px"><b>—</b><small>'+(v?"Taux de change manquant":"Cours à saisir")+'</small></div>';
   h+='</header>'+evtChips(p.code);
@@ -3678,7 +3715,7 @@ def construire_donnees(donnees, zones, demo, taux=None, changes=None):
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "tx": {d: _num(v, 5) for d, v in (changes or {}).items()}, "fx": CHANGES,
             "dv": {c: devise(c) for c in donnees if devise(c) != ("€" if c.endswith(".PA") else "$")}, "ordre": list(ACTIONS) + list(EUROPE), "sem": SEMAINES_TENDANCE,
             "indices": indices_mensuels(demo), "sim": simulation(d_sim, a_sim, taux, demo), "essai": simulation(d_sim, a_sim, taux, demo, True), "test_a": resume_test_a(d_sim, a_sim, taux, demo), "test_b": resume_test_b(d_sim, taux, demo), "diag": diagnostic_essai(d_sim, a_sim, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
-            "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
+            "pea": {c: 1 if c in PEA else 2 for c in donnees if c in PEA or c in PEA_A_VERIFIER}, "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
 def construire_rapport(donnees, zones, demo, taux=None, changes=None):
