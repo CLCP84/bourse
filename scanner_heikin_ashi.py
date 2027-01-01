@@ -1391,13 +1391,13 @@ CSS = r""":root{color-scheme:dark;
 --page:#080d18;--barre:#0c1322;--surface:#101828;--tuile:#152036;--ink:#f1f5fb;--ink2:#98a6bd;--line:#24314a;--chip:#1c2942;
 --accent:#f7a325;--accent-ink:#1a1204;--accent-soft:#2b2415;--lien:#5ccbe6;
 --gain:#3ed598;--gain-fill:#22b783;--gain-bg:#0f3a30;--loss:#ff7389;--loss-fill:#ef4463;--loss-bg:#a81c40;--loss-soft:#331628;--doji:#fbb64f;--doji-fill:#f7a325;--doji-bg:#4a2f10;
---courbe:#27b3d1;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--test-b:#e24d8b;--other:#5f6b7a;
+--courbe:#27b3d1;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--test-b:#e24d8b;--test-c:#a48bff;--other:#5f6b7a;
 --er-bg:#1d2c5c;--er-ink:#b3c5ff;--er-solid:#3d55c4;--er-on:#fff;--ed-bg:#12392f;--ed-ink:#7fdcb9;--ed-solid:#0f7a5b;--ed-on:#fff}
 :root[data-theme="light"]{color-scheme:light;
 --page:#e9edf4;--surface:#fff;--tuile:#f7f9fc;--ink:#111a2c;--ink2:#536079;--line:#d3dae6;--chip:#e8edf5;
 --accent-soft:#fdf1dc;--lien:#0a6884;
 --gain:#04704a;--gain-fill:#1ba673;--gain-bg:#d9f3e8;--loss:#bb1f42;--loss-fill:#dc3c57;--loss-bg:#bb1f42;--loss-soft:#fce9ed;--doji:#8a5300;--doji-fill:#e8930c;--doji-bg:#fdecd0;
---courbe:#0e8fae;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--test-b:#c2408a;--other:#9aa3b0;
+--courbe:#0e8fae;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--test-b:#c2408a;--test-c:#6a4bd6;--other:#9aa3b0;
 --er-bg:#e4eafd;--er-ink:#2f449e;--er-solid:#3d55c4;--ed-bg:#dff3ea;--ed-ink:#0a6a4d;--ed-solid:#0b7a55}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;background:var(--page)}
@@ -1560,6 +1560,8 @@ a.nom:hover{color:var(--lien)}
 .graph .ligne-i{fill:none;stroke:var(--doji-fill);stroke-width:2}
 .graph .pt-i{fill:var(--doji-fill);stroke:var(--surface);stroke-width:1.5}
 .graph .ligne-b{fill:none;stroke:var(--test-b);stroke-width:2}
+.graph .ligne-tc{fill:none;stroke:var(--test-c);stroke-width:2}
+.graph .pt-tc{fill:var(--test-c);stroke:var(--surface);stroke-width:1.5}
 .graph .pt-b{fill:var(--test-b);stroke:var(--surface);stroke-width:1.5}
 .tip{position:fixed;z-index:50;background:var(--ink);color:var(--page);padding:6px 10px;border-radius:4px;font-size:13px;pointer-events:none;max-width:240px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .alloc{display:flex;gap:2px;height:20px;margin:2px 0 12px}
@@ -1572,7 +1574,7 @@ a.nom:hover{color:var(--lien)}
 .legende-o i{display:inline-block;width:18px;height:0;border-top:3px solid var(--courbe);vertical-align:middle;margin-right:7px}
 .legende-o i.l-c{border-top:2px dashed var(--ink2)}
 .legende-o i.l-i{border-top-color:var(--doji-fill)}
-.legende-o i.l-b{border-top-color:var(--test-b)}
+.legende-o i.l-b{border-top-color:var(--test-b)}.legende-o i.l-tc{border-top-color:var(--test-c)}
 .verdict-i{margin:12px 0 0;font-size:14.5px;line-height:1.5}
 /* tableaux */
 .tw{overflow-x:auto}
@@ -2560,13 +2562,14 @@ function chartTests(Sm,tests){
   return '<div class="carte" style="margin-bottom:12px"><div class="graph" id="'+id+'">'+s+'</div><div class="legende-o">'+S3.map(function(k){return '<span><i class="'+k.i+'"></i>'+k.nom+'</span>'}).join("")+'</div></div>';
 }
 function blocResume(Sm){
-  var v=Sm.resume,A=ESS()?D.test_a:null,B=ESS()?D.test_b:null,T=[];if(!v)return "";
+  var v=Sm.resume,A=ESS()?D.test_a:null,B=ESS()?D.test_b:null,C=ESS()?D.test_c:null,T=[];if(!v)return "";
   if(A)T.push({nom:"Test A",bulle:"test A",l:"ligne-g",p:"pt",i:"l-r",c:A.courbe});
   if(B)T.push({nom:"Test B",bulle:"test B",l:"ligne-b",p:"pt-b",i:"l-b",c:B.courbe});
+  if(C)T.push({nom:"Test C",bulle:"test C",l:"ligne-tc",p:"pt-tc",i:"l-tc",c:C.courbe});
   var ligne=function(nom,v){return '<tr><td><b>'+nom+'</b></td><td class="'+cl(v.ret)+'"><b>'+pc(v.ret,2)+'</b></td><td class="'+cl(v.sans3)+'">'+pc(v.sans3,2)+'</td><td class="'+cl(v.ouv)+'">'+pc(v.ouv,2)+'</td><td>'+nf(v.n,v.n%1?1:0)+'</td><td>'+(v.n?nf(v.gagnants,v.gagnants%1?1:0)+" ("+nf(v.gagnants/v.n*100,0)+" %)":"—")+'</td><td>'+(v.gain!=null?pc(v.gain,1):"—")+'</td><td>'+(v.perte!=null?pc(v.perte,1):"—")+'</td><td>'+pc(v.dd,1)+'</td></tr>'};
-  return '<section><h2>'+(T.length?'Règles officielles'+(T.length>1?', ':' et ')+T.map(function(k){return k.bulle}).join(' et '):'Résultat des règles officielles')+'</h2><p class="aide" style="margin:0 0 10px">« Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise.</p>'+(A?'<p class="aide" style="margin:0 0 10px"><b>Test A :</b> mêmes signaux d\'achat et même stop, mais il vend le lendemain d\'un doji (rouge ou vert), en séance, si le cours touche le plus bas de ce doji. Le doji du signal d\'achat ne compte pas. Le reste de la page suit les règles officielles.</p>':'')+(B?'<p class="aide" style="margin:0 0 10px"><b>Test B :</b> une autre stratégie, sans doji. Il achète une action qui clôture au plus haut de toute son histoire et la vend quand elle recule nettement (10 fois son mouvement quotidien moyen). Il garde 20 actions au plus, à parts égales. Comme il y a trop de signaux, les actions sont tirées au sort : la page donne la moyenne de 100 tirages, qui vont de '+pc(B.mini,1)+' à '+pc(B.maxi,1)+'. Un trade dure souvent près d\'un an : environ '+nf(B.ouvertes,0)+' positions sont encore ouvertes, donc ce résultat n\'est pas acquis.</p>':'')+(T.length?chartTests(Sm,T):'')+
+  return '<section><h2>'+(T.length?'Règles officielles'+(T.length>1?', ':' et ')+T.map(function(k){return k.bulle}).join(', ').replace(/, ([^,]*)$/,' et $1'):'Résultat des règles officielles')+'</h2><p class="aide" style="margin:0 0 10px">« Sans les 3 meilleurs » retire du rendement les trois plus gros gains (trades clos ou positions encore ouvertes) : si le résultat s\'effondre, la règle ne tient qu\'à quelques coups de chance. « Dont positions ouvertes » est la part encore non vendue, donc non acquise.</p>'+(A?'<p class="aide" style="margin:0 0 10px"><b>Test A :</b> mêmes signaux d\'achat et même stop, mais il vend le lendemain d\'un doji (rouge ou vert), en séance, si le cours touche le plus bas de ce doji. Le doji du signal d\'achat ne compte pas. Le reste de la page suit les règles officielles.</p>':'')+(B?'<p class="aide" style="margin:0 0 10px"><b>Test B :</b> une autre stratégie, sans doji. Il achète une action qui clôture au plus haut de toute son histoire et la vend quand elle recule nettement (10 fois son mouvement quotidien moyen). Il garde 20 actions au plus, à parts égales. Comme il y a trop de signaux, les actions sont tirées au sort : la page donne la moyenne de 100 tirages, qui vont de '+pc(B.mini,1)+' à '+pc(B.maxi,1)+'. Un trade dure souvent près d\'un an : environ '+nf(B.ouvertes,0)+' positions sont encore ouvertes, donc ce résultat n\'est pas acquis.</p>':'')+(C?'<p class="aide" style="margin:0 0 10px"><b>Test C :</b> exactement les règles officielles, mais sur '+nf(C.actions,0)+' actions au lieu de '+nf(C.base,0)+', avec les 15 autres indices européens. '+nf(C.ajoutees,0)+' de ses '+nf(C.n,0)+' trades clos viennent des actions ajoutées. Ces indices ont été choisis parce qu\'ils ont monté en 2026 : le résultat passé peut donc être flatté.</p>':'')+(T.length?chartTests(Sm,T):'')+
     '<div class="carte stat"><div class="tw"><table><tr><th>Règles</th><th>Rendement</th><th>Sans les 3 meilleurs</th><th>Dont positions ouvertes</th><th>Trades</th><th>Gagnants</th><th>Gain moyen</th><th>Perte moyenne</th><th>Baisse maximale</th></tr>'+
-    ligne('Règles officielles 2027',v)+(A?ligne('Test A : vente au bas du doji',A):'')+(B?ligne('Test B : plus haut historique',B):'')+'</table></div></div></section>';
+    ligne('Règles officielles 2027',v)+(A?ligne('Test A : vente au bas du doji',A):'')+(B?ligne('Test B : plus haut historique',B):'')+(C?ligne('Test C : liste élargie',C):'')+'</table></div></div></section>';
 }
 function detailRes(q){
   var G=D.diag||{},E=D.essai,achats=E?E.trades.concat(E.ouvertes):[],t=String(q||"").trim().toLowerCase();
@@ -3118,6 +3121,8 @@ TEST_A = dict(REGLES_OFFICIELLES, sortie_signal="bas_doji")
 # Quand il y a plus de signaux que de places, on tire au sort. Pour ne pas retenir un tirage chanceux, le test B est la moyenne
 # de `tirages` portefeuilles ; le tirage ne dépend que du numéro, du code et de la date, donc il ne change pas d'un jour à l'autre.
 TEST_B = {"places": 20, "atr": 40, "multiple": 10, "prix_min": 15, "echanges_min": 1e6, "tirages": 100}
+# TEST C (demandé le 01/01/2027, « Essai sur le passé » seulement) : règles officielles 2027 sans changement, mais sur toute la
+# liste suivie (ZONES, avec les 15 autres indices européens) au lieu de la liste d'origine (ZONES_SIM)
 SEANCES_VENTE = 130          # séances gardées dans la page pour signaler les ventes officielles
 REVUE_TRADES_MIN = 40        # nombre de trades clos à atteindre pour la revue du 30 juin 2027
 PARAMS_SIM = {"capital": CAPITAL_SIM, "paliers": [[None if b == float("inf") else b, p] for b, p in PALIERS_SIM], "perte_max": PERTE_MAX_SIM,
@@ -3131,17 +3136,17 @@ def part_capital(ratio):
     return PALIERS_SIM[-1][1]
 
 
-def taux_historique(demo=False, index=None):
-    """EUR/USD de chaque séance (dollars pour 1 euro). Renvoie une série alignée sur `index`, ou None."""
+def taux_historique(demo=False, index=None, dv="$"):
+    """Unités de la devise `dv` pour 1 euro à chaque séance (dollars par défaut). Renvoie une série alignée sur `index`, ou None."""
     try:
         if demo:
-            return pd.Series(1.10, index=index)
+            return pd.Series(taux_changes(True)[dv], index=index)
         import yfinance as yf
-        h = yf.download("EURUSD=X", period="3y", interval="1d", progress=False, auto_adjust=False)
+        h = yf.download(CHANGES[dv][0], period="3y", interval="1d", progress=False, auto_adjust=False)
         s = h["Close"]
         if isinstance(s, pd.DataFrame):
             s = s.iloc[:, 0]
-        s = s.dropna()
+        s = s.dropna() * CHANGES[dv][1]
         if getattr(s.index, "tz", None) is not None:
             s = s.tz_localize(None)
         s.index = s.index.normalize()
@@ -3181,9 +3186,19 @@ def simuler(donnees, analyses, taux, demo=False, debut=None, opts=None):
     if fx_serie is None:
         DIAG["sim_fx_fixe"] = True
 
+    # autres devises (liste élargie seulement) : sans taux, on arrête plutôt que de fausser le résultat
+    autres = {}
+    for dv in {devise(c) for c in donnees} - {"€", "$"}:
+        autres[dv] = taux_historique(demo, pd.DatetimeIndex(dates), dv)
+        if autres[dv] is None:
+            raise ValueError(f"taux de change indisponible ({dv})")
+
     def fx(code, d):
-        if code.endswith(".PA"):
+        dv = devise(code)
+        if dv == "€":
             return 1.0
+        if dv != "$":
+            return float(autres[dv].loc[d])
         v = float(fx_serie.get(d, cste)) if fx_serie is not None else cste
         return v if v > 0.3 else cste
 
@@ -3502,6 +3517,20 @@ def resume_test_a(donnees, analyses, taux, demo):
         return None
 
 
+def resume_test_c(donnees, analyses, taux, demo):
+    """Bilan du test C : règles officielles sur la liste élargie, affiché à côté des règles officielles."""
+    try:
+        s = simuler(donnees, analyses, taux, demo, ESSAI_DEMO if demo else ESSAI_DEBUT)
+        r = resume_sim(s)
+        r["courbe"], r["actions"], r["base"] = s["equity"], len(donnees), sum(c in ZONES_SIM for c in donnees)
+        r["ajoutees"] = sum(t["c"] not in ZONES_SIM for t in s["trades"])
+        DIAG["test_c_trades"] = r["n"]
+        return r
+    except Exception as e:
+        DIAG["test_c_erreur"] = f"{type(e).__name__}: {e}"[:160]
+        return None
+
+
 def signaux_test_b(donnees, debut, demo):
     """Pour chaque action : ouvertures, clôtures, ATR et signaux d'achat du test B depuis `debut`. Les plus hauts se cherchent dans
     tout l'historique Yahoo (la page elle-même n'en garde que 3 ans), avec prix de l'époque >= 15 et assez d'échanges."""
@@ -3709,12 +3738,12 @@ def construire_donnees(donnees, zones, demo, taux=None, changes=None):
     ordre = list(dict.fromkeys(prioritaires + sorted(donnees)))
     evt, evt_n = evenements(ordre, demo)
     DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
-    # simulateur et essais : toujours la liste d'origine, pour ne pas changer les règles officielles 2027
+    # simulateur et essais : toujours la liste d'origine (sauf test C), pour ne pas changer les règles officielles 2027
     d_sim, a_sim = {c: df for c, df in donnees.items() if c in ZONES_SIM}, {c: a for c, a in analyses.items() if c in ZONES_SIM}
     return {"ventes": ventes, "seances": seances, "duree_vente": REGLES_OFFICIELLES["duree_max"], "evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "tx": {d: _num(v, 5) for d, v in (changes or {}).items()}, "fx": CHANGES,
             "dv": {c: devise(c) for c in donnees if devise(c) != ("€" if c.endswith(".PA") else "$")}, "ordre": list(ACTIONS) + list(EUROPE), "sem": SEMAINES_TENDANCE,
-            "indices": indices_mensuels(demo), "sim": simulation(d_sim, a_sim, taux, demo), "essai": simulation(d_sim, a_sim, taux, demo, True), "test_a": resume_test_a(d_sim, a_sim, taux, demo), "test_b": resume_test_b(d_sim, taux, demo), "diag": diagnostic_essai(d_sim, a_sim, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
+            "indices": indices_mensuels(demo), "sim": simulation(d_sim, a_sim, taux, demo), "essai": simulation(d_sim, a_sim, taux, demo, True), "test_a": resume_test_a(d_sim, a_sim, taux, demo), "test_b": resume_test_b(d_sim, taux, demo), "test_c": resume_test_c(donnees, analyses, taux, demo), "diag": diagnostic_essai(d_sim, a_sim, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "pea": {c: 1 if c in PEA else 2 for c in donnees if c in PEA or c in PEA_A_VERIFIER}, "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
@@ -3774,6 +3803,10 @@ def main():
         print("VERIFICATION : test B en erreur : " + DIAG["test_b_erreur"])
     elif "test_b" in DIAG:
         print(f"VERIFICATION : test B depuis {ESSAI_DEBUT} : {DIAG['test_b']}")
+    if "test_c_erreur" in DIAG:
+        print("VERIFICATION : test C en erreur : " + DIAG["test_c_erreur"])
+    elif "test_c_trades" in DIAG:
+        print(f"VERIFICATION : test C depuis {ESSAI_DEBUT} : {DIAG['test_c_trades']} trade(s) clos")
     if "diag_erreur" in DIAG:
         print("VERIFICATION : détail par action en erreur : " + DIAG["diag_erreur"])
     print(f"VERIFICATION : date du serveur (UTC) {dt.datetime.now(dt.timezone.utc):%d/%m/%Y %H:%M}")
