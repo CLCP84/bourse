@@ -39,11 +39,49 @@ ACTIONS = {
     "Nasdaq": "AAPL MSFT NVDA AMZN META GOOGL TSLA AVGO COST NFLX ASML TMUS CSCO PEP LIN ADBE AMD AZN TXN QCOM INTU ISRG PDD AMGN BKNG HON AMAT ADP VRTX CMCSA PANW GILD ADI MU LRCX SBUX MELI KLAC REGN CRWD INTC CDNS SNPS CTAS MDLZ MAR PYPL ORLY ABNB MRVL CEG CSX FTNT DASH WDAY ADSK NXPI ROP CPRT PCAR AEP KDP FANG DDOG ODFL MNST FAST ROST PAYX TTD EA XEL VRSK KHC EXC LULU CCEP IDXX CTSH GEHC TEAM DXCM ON CDW GFS TTWO BIIB ZS MDB CSGP ARM APP PLTR AXON MSTR SHOP MCHP CHTR",
 }
 
+# Actions des 15 autres indices européens, ajoutées le 01/01/2027 (compositions de décembre 2026). Elles sont analysées comme les
+# autres (signaux, alertes, portefeuille) mais n'entrent pas dans le simulateur ni dans les essais, dont les règles sont figées.
+# Une action déjà suivie ci-dessus (Airbus, AstraZeneca, ASML...) n'est pas répétée ; une action cotée à plusieurs endroits n'a qu'un code.
+EUROPE = {
+    "Norvège (OBX)": "AKRBP.OL AKER.OL BNOR.OL BWLPG.OL DNB.OL EQNR.OL FRO.OL GJF.OL HAUTO.OL KOG.OL KMAR.OL MOWI.OL NAS.OL NOD.OL NHY.OL ORK.OL SALM.OL STB.OL SUBC.OL TEL.OL TGS.OL TOM.OL VAR.OL VEND.OL YAR.OL",
+    "Belgique (BEL 20)": "ARGX.BR UCB.BR KBC.BR ABI.BR AGS.BR AED.BR ELI.BR ACKB.BR SYENS.BR GBLB.BR LOTB.BR UMI.BR DIE.BR WDP.BR SOF.BR AZE.BR APAM.AS SOLB.BR MELE.BR MONT.BR",
+    "Autriche (ATX)": "EBS.VI VER.VI OMV.VI BG.VI ANDR.VI WIE.VI VOE.VI RBI.VI POS.VI CAI.VI EVN.VI ATS.VI POST.VI VIG.VI LNZ.VI UQA.VI MMK.VI CPI.VI STR.VI DOC.VI",
+    "Pays-Bas (AEX)": "ABN.AS ADYEN.AS AGN.AS AD.AS AKZA.AS MT.AS ASM.AS ASRNL.AS BESI.AS CVC.AS DSFIR.AS EXO.AS HEIA.AS IMCD.AS INGA.AS KPN.AS NN.AS PHIA.AS PRX.AS RAND.AS REN.AS SHELL.AS UMG.AS UNA.AS WDP.BR WKL.AS SBMO.AS AALB.AS",
+    "Portugal (PSI)": "BCP.LS EDP.LS GALP.LS EDPR.LS SON.LS JMT.LS RENE.LS NOS.LS NVG.LS CTT.LS EGL.LS SEM.LS COR.LS ALTR.LS IBS.LS TDSA.LS",
+    "Grèce (Athènes)": "ALPHA.AT BELA.AT EUROB.AT ELLAKTOR.AT MTLN.AT ALWN.AT VIO.AT AEGN.AT EYDAP.AT OTOEL.AT TPEIR.AT CCH.L FOYRK.AT GEKTERNA.AT ELHA.AT EXAE.AT ELPE.AT HTO.AT INTRK.AT AKTR.AT BYLOT.AT AVAX.AT KRI.AT LAMDA.AT MOH.AT ETE.AT PPA.AT PPC.AT QUEST.AT SAR.AT OLTH.AT EYAPS.AT PLAT.AT TRASTOR.AT CREDIA.AT EKTER.AT ALMY.AT YKNOT.AT PROF.AT PRODEA.AT LAVI.AT PREMIA.AT CENER.AT ADMIE.AT PERF.AT TITC.AT INTEK.AT REALCONS.AT DIMAND.AT OPTIMA.AT TRESTATES.AT AIA.AT BOCHGR.AT AEM.AT NOVAL.AT FAIS.AT QLCO.AT SB.AT SBLK.AT",
+    "Royaume-Uni (FTSE 100)": "III.L ABDN.L ADM.L AAF.L AMC.L ALW.L AAL.L ANTO.L ABF.L AUTO.L AV.L BAB.L BA.L BBY.L BARC.L BTRW.L BP.L BATS.L BLND.L BT-A.L BNZL.L BRBY.L CNA.L CCH.L CPG.L CCC.L CTEC.L CRDA.L DCC.L DGE.L DPLM.L EZJ.L EDV.L EXPN.L FCIT.L FRES.L GAW.L GLEN.L GSK.L HLN.L HLMA.L HSX.L HWDN.L HSBA.L ICG.L IHG.L IMI.L IMB.L INF.L IAG.MC ITRK.L INVP.L ITH.L JD.L BGEO.L KGF.L LAND.L LGEN.L LLOY.L LMP.L LSEG.L MNG.L MKS.L MRO.L MTLN.AT NG.L NWG.L NXT.L PSON.L PSH.L PCT.L PRU.L RKT.L REN.AS RTO.L RIO.L RR.L SGE.L SBRY.L SMT.L SGRO.L SVT.L SHELL.AS SMIN.L SN.L SPX.L SSE.L STAN.L SDLF.L STJ.L TSCO.L BBOX.L UNA.AS UU.L VOD.L WEIR.L WTB.L WPP.L",
+    "Italie (FTSE MIB)": "A2A.MI AMP.MI AVIO.MI AZM.MI BGN.MI BMED.MI BMPS.MI BAMI.MI BPE.MI BC.MI BZU.MI CPR.MI ENEL.MI ENI.MI RACE.MI FCT.MI FBK.MI G.MI HER.MI ISP.MI INW.MI IG.MI LDO.MI LTMC.MI MB.MI MONC.MI NEXI.MI PIRC.MI PST.MI PRY.MI SPM.MI SRG.MI TPRO.MI TIT.MI TEN.MI TRN.MI UCG.MI UNI.MI",
+    "Suisse (SMI)": "NOVN.SW ROP.SW NESN.SW ABBN.SW UBSG.SW CFR.SW ZURN.SW HOLN.SW SREN.SW LONN.SW GIVN.SW ALC.SW SIKA.SW AMRZ.SW SLHN.SW GEBN.SW PGHN.SW LOGN.SW GALD.SW SDZ.SW",
+    "Suède (OMXS30)": "ABBN.SW ADDT-B.ST ALFA.ST ASSA-B.ST ATCO-A.ST BOL.ST EPI-A.ST EQT.ST ERIC-B.ST ESSITY-B.ST EVO.ST HM-B.ST HEXA-B.ST INDU-C.ST INVE-B.ST LIFCO-B.ST NIBE-B.ST NDA-FI.HE SAAB-B.ST SAND.ST SEB-A.ST SKA-B.ST SKF-B.ST SCA-B.ST SHB-A.ST SWED-A.ST TEL2-B.ST TELIA.ST VOLV-B.ST",
+    "Irlande (ISEQ 20)": "A5G.IR BIRG.IR C5H.IR EG7.IR GL9.IR GVR.IR GRP.L HMSO.L IRES.IR KMR.L KRZ.IR KRX.IR OIZ.IR PTSB.IR RYA.IR UPR.IR HSW.L",
+    "Espagne (IBEX 35)": "SAN.MC IBE.MC BBVA.MC ITX.MC CABK.MC FER.MC AMS.MC AENA.MC ACS.MC IAG.MC TEF.MC CLNX.MC REP.MC SAB.MC ELE.MC BKT.MC ANA.MC RED.MC MAP.MC MRL.MC IDR.MC MT.AS UNI.MC NTGY.MC GRF.MC FDR.MC ENG.MC LOG.MC SCYR.MC ACX.MC PUIG.MC COL.MC ROVI.MC SLR.MC TRE.MC",
+    "Danemark (OMXC25)": "MAERSK-B.CO ALSYDB.CO AMBU-B.CO CARL-B.CO COLO-B.CO DANSKE.CO DEMANT.CO DSV.CO FLS.CO GMAB.CO GN.CO ISS.CO JYSK.CO NKT.CO NOVO-B.CO NSIS-B.CO PNDORA.CO ROCK-B.CO RBREW.CO TRMD-A.CO TRYG.CO VWS.CO ZEAL.CO ORSTED.CO",
+    "Finlande (Helsinki 25)": "BITTI.HE ELISA.HE FORTUM.HE HIAB.HE HUH1V.HE KEMIRA.HE KESKOB.HE LUMO.HE KNEBV.HE KCR.HE MANTA.HE METSO.HE NESTE.HE NOKIA.HE TYRES.HE NDA-FI.HE ORNBV.HE OUT1V.HE QTCOM.HE SAMPO.HE STERV.HE TIETO.HE UPM.HE VALMT.HE WRT1V.HE",
+    "Allemagne (DAX)": "ADS.DE ALV.DE BAS.DE BAYN.DE BEI.DE BMW.DE BNR.DE CBK.DE CON.DE DTG.DE DBK.DE DB1.DE DHL.DE DTE.DE EOAN.DE FRE.DE FME.DE G1A.DE HNR1.DE HEI.DE HEN3.DE HOT.DE IFX.DE MBG.DE MRK.DE MTX.DE MUV2.DE QIA.DE RHM.DE RWE.DE SAP.DE G24.DE SIE.DE ENR.DE SHL.DE SY1.DE VOW3.DE VNA.DE ZAL.DE",
+}
+
 # Chaque code avec sa ou ses places (ex. "S&P 500 + Nasdaq" quand il est dans les deux)
 ZONES = {}
 for _zone, _liste in ACTIONS.items():
     for _code in _liste.split():
         ZONES[_code] = f"{ZONES[_code]} + {_zone}" if _code in ZONES else _zone
+ZONES_SIM = dict(ZONES)      # liste du simulateur et des essais : ne pas y ajouter d'actions avant la revue du 30 juin 2027
+for _zone, _liste in EUROPE.items():
+    for _code in _liste.split():
+        ZONES[_code] = f"{ZONES[_code]} + {_zone}" if _code in ZONES else _zone
+
+# Bourses : fin du code Yahoo -> (devise de cotation, fuseau horaire, heure de clôture officielle). "US" : codes sans suffixe.
+MARCHES = {
+    "PA": ("€", "Europe/Paris", (17, 35)), "US": ("$", "America/New_York", (16, 0)),
+    "AS": ("€", "Europe/Amsterdam", (17, 35)), "BR": ("€", "Europe/Brussels", (17, 35)), "LS": ("€", "Europe/Lisbon", (16, 35)),
+    "IR": ("€", "Europe/Dublin", (16, 35)), "MI": ("€", "Europe/Rome", (17, 35)), "MC": ("€", "Europe/Madrid", (17, 35)),
+    "DE": ("€", "Europe/Berlin", (17, 35)), "VI": ("€", "Europe/Vienna", (17, 35)), "HE": ("€", "Europe/Helsinki", (18, 30)),
+    "AT": ("€", "Europe/Athens", (17, 20)), "L": ("p", "Europe/London", (16, 35)), "SW": ("CHF", "Europe/Zurich", (17, 30)),
+    "ST": ("SEK", "Europe/Stockholm", (17, 30)), "CO": ("DKK", "Europe/Copenhagen", (17, 0)), "OL": ("NOK", "Europe/Oslo", (16, 25)),
+}
+DEVISES_A_PART = {"CPG.L": "$", "IHG.L": "$", "GRP.L": "€"}      # cotées à Londres, mais pas en pence
+# Taux de change : devise -> (code Yahoo, multiplicateur) pour obtenir le nombre d'unités dans 1 euro. « p » = pence (100 p = 1 livre).
+CHANGES = {"$": ("EURUSD=X", 1), "p": ("EURGBP=X", 100), "CHF": ("EURCHF=X", 1), "SEK": ("EURSEK=X", 1), "DKK": ("EURDKK=X", 1), "NOK": ("EURNOK=X", 1)}
 # Noms affichés dans le tableau de bord (si un code manque, le code lui-même est affiché)
 NOMS = {
     "AC.PA": "Accor",
@@ -661,6 +699,490 @@ NOMS = {
     "ARM": "Arm Holdings",
     "MSTR": "Strategy (MicroStrategy)",
     "SHOP": "Shopify",
+    # autres indices européens
+    "AKRBP.OL": "Aker BP",
+    "AKER.OL": "Aker",
+    "BNOR.OL": "BlueNord",
+    "BWLPG.OL": "BW LPG",
+    "DNB.OL": "DNB Bank",
+    "EQNR.OL": "Equinor",
+    "FRO.OL": "Frontline",
+    "GJF.OL": "Gjensidige Forsikring",
+    "HAUTO.OL": "Höegh Autoliners",
+    "KOG.OL": "Kongsberg Gruppen",
+    "KMAR.OL": "Kongsberg Maritime",
+    "MOWI.OL": "Mowi",
+    "NAS.OL": "Norwegian Air Shuttle",
+    "NOD.OL": "Nordic Semiconductor",
+    "NHY.OL": "Norsk Hydro",
+    "ORK.OL": "Orkla",
+    "SALM.OL": "SalMar",
+    "STB.OL": "Storebrand",
+    "SUBC.OL": "Subsea 7",
+    "TEL.OL": "Telenor",
+    "TGS.OL": "TGS",
+    "TOM.OL": "Tomra Systems",
+    "VAR.OL": "Vår Energi",
+    "VEND.OL": "Vend Marketplaces",
+    "YAR.OL": "Yara International",
+    "ARGX.BR": "Argenx",
+    "UCB.BR": "UCB",
+    "KBC.BR": "KBC",
+    "ABI.BR": "AB InBev",
+    "AGS.BR": "Ageas",
+    "AED.BR": "Aedifica",
+    "ELI.BR": "Elia Group",
+    "ACKB.BR": "Ackermans & Van Haaren",
+    "SYENS.BR": "Syensqo",
+    "GBLB.BR": "Groupe Bruxelles Lambert",
+    "LOTB.BR": "Lotus Bakeries",
+    "UMI.BR": "Umicore",
+    "DIE.BR": "D'Ieteren",
+    "WDP.BR": "WDP (Warehouses De Pauw)",
+    "SOF.BR": "Sofina",
+    "AZE.BR": "Azelis",
+    "APAM.AS": "Aperam",
+    "SOLB.BR": "Solvay",
+    "MELE.BR": "Melexis",
+    "MONT.BR": "Montea",
+    "EBS.VI": "Erste Group Bank",
+    "VER.VI": "Verbund",
+    "OMV.VI": "OMV",
+    "BG.VI": "BAWAG Group",
+    "ANDR.VI": "Andritz",
+    "WIE.VI": "Wienerberger",
+    "VOE.VI": "Voestalpine",
+    "RBI.VI": "Raiffeisen Bank International",
+    "POS.VI": "Porr",
+    "CAI.VI": "CA Immo",
+    "EVN.VI": "EVN",
+    "ATS.VI": "AT&S",
+    "POST.VI": "Österreichische Post",
+    "VIG.VI": "Vienna Insurance Group",
+    "LNZ.VI": "Lenzing",
+    "UQA.VI": "UNIQA Insurance",
+    "MMK.VI": "Mayr-Melnhof Karton",
+    "CPI.VI": "CPI Europe (ex-Immofinanz)",
+    "STR.VI": "Strabag",
+    "DOC.VI": "DO & CO",
+    "ABN.AS": "ABN AMRO",
+    "ADYEN.AS": "Adyen",
+    "AGN.AS": "Aegon",
+    "AD.AS": "Ahold Delhaize",
+    "AKZA.AS": "AkzoNobel",
+    "MT.AS": "ArcelorMittal (Amsterdam)",
+    "ASM.AS": "ASM International",
+    "ASRNL.AS": "ASR Nederland",
+    "BESI.AS": "BE Semiconductor Industries",
+    "CVC.AS": "CVC Capital Partners",
+    "DSFIR.AS": "DSM-Firmenich",
+    "EXO.AS": "Exor",
+    "HEIA.AS": "Heineken",
+    "IMCD.AS": "IMCD",
+    "INGA.AS": "ING",
+    "KPN.AS": "KPN",
+    "NN.AS": "NN Group",
+    "PHIA.AS": "Philips",
+    "PRX.AS": "Prosus",
+    "RAND.AS": "Randstad",
+    "REN.AS": "RELX",
+    "SHELL.AS": "Shell",
+    "UMG.AS": "Universal Music Group",
+    "UNA.AS": "Unilever",
+    "WKL.AS": "Wolters Kluwer",
+    "SBMO.AS": "SBM Offshore",
+    "AALB.AS": "Aalberts",
+    "BCP.LS": "Banco Comercial Português",
+    "EDP.LS": "EDP",
+    "GALP.LS": "Galp Energia",
+    "EDPR.LS": "EDP Renewables",
+    "SON.LS": "Sonae",
+    "JMT.LS": "Jerónimo Martins",
+    "RENE.LS": "REN",
+    "NOS.LS": "NOS",
+    "NVG.LS": "Navigator",
+    "CTT.LS": "CTT (poste portugaise)",
+    "EGL.LS": "Mota-Engil",
+    "SEM.LS": "Semapa",
+    "COR.LS": "Corticeira Amorim",
+    "ALTR.LS": "Altri",
+    "IBS.LS": "Ibersol",
+    "TDSA.LS": "Teixeira Duarte",
+    "ALPHA.AT": "Alpha Bank",
+    "BELA.AT": "Jumbo",
+    "EUROB.AT": "Eurobank",
+    "ELLAKTOR.AT": "Ellaktor",
+    "MTLN.AT": "Metlen Energy & Metals",
+    "ALWN.AT": "Allwyn",
+    "VIO.AT": "Viohalco",
+    "AEGN.AT": "Aegean Airlines",
+    "EYDAP.AT": "EYDAP (eaux d'Athènes)",
+    "OTOEL.AT": "Autohellas",
+    "TPEIR.AT": "Piraeus Bank",
+    "CCH.L": "Coca-Cola HBC",
+    "FOYRK.AT": "Fourlis",
+    "GEKTERNA.AT": "GEK Terna",
+    "ELHA.AT": "ElvalHalcor",
+    "EXAE.AT": "Euronext Athens",
+    "ELPE.AT": "Helleniq Energy",
+    "HTO.AT": "OTE (télécoms grecs)",
+    "INTRK.AT": "Intracom",
+    "AKTR.AT": "Aktor",
+    "BYLOT.AT": "Bally's Intralot",
+    "AVAX.AT": "Avax",
+    "KRI.AT": "Kri-Kri",
+    "LAMDA.AT": "Lamda Development",
+    "MOH.AT": "Motor Oil Hellas",
+    "ETE.AT": "National Bank of Greece",
+    "PPA.AT": "Port du Pirée",
+    "PPC.AT": "PPC (électricité grecque)",
+    "QUEST.AT": "Quest Holdings",
+    "SAR.AT": "Sarantis",
+    "OLTH.AT": "Port de Thessalonique",
+    "EYAPS.AT": "EYATH (eaux de Thessalonique)",
+    "PLAT.AT": "Thrace Plastics",
+    "TRASTOR.AT": "Trastor",
+    "CREDIA.AT": "CrediaBank",
+    "EKTER.AT": "Ekter",
+    "ALMY.AT": "Alumil",
+    "YKNOT.AT": "Y/Knot Invest",
+    "PROF.AT": "Profile Systems & Software",
+    "PRODEA.AT": "Prodea",
+    "LAVI.AT": "Lavipharm",
+    "PREMIA.AT": "Premia Properties",
+    "CENER.AT": "Cenergy Holdings",
+    "ADMIE.AT": "ADMIE Holding",
+    "PERF.AT": "Performance Technologies",
+    "TITC.AT": "Titan Cement",
+    "INTEK.AT": "Ideal Holdings",
+    "REALCONS.AT": "Real Consulting",
+    "DIMAND.AT": "Dimand",
+    "OPTIMA.AT": "Optima Bank",
+    "TRESTATES.AT": "Trade Estates",
+    "AIA.AT": "Aéroport d'Athènes",
+    "BOCHGR.AT": "Bank of Cyprus",
+    "AEM.AT": "Alter Ego Media",
+    "NOVAL.AT": "Noval Property",
+    "FAIS.AT": "Fais Holding",
+    "QLCO.AT": "Qualco Group",
+    "SB.AT": "Safe Bulkers",
+    "SBLK.AT": "Star Bulk Carriers",
+    "III.L": "3i Group",
+    "ABDN.L": "Aberdeen Group",
+    "ADM.L": "Admiral Group",
+    "AAF.L": "Airtel Africa",
+    "AMC.L": "Airtel Mobile Commerce",
+    "ALW.L": "Alliance Witan Trust",
+    "AAL.L": "Anglo American",
+    "ANTO.L": "Antofagasta",
+    "ABF.L": "Associated British Foods",
+    "AUTO.L": "Autotrader Group",
+    "AV.L": "Aviva",
+    "BAB.L": "Babcock International",
+    "BA.L": "BAE Systems",
+    "BBY.L": "Balfour Beatty",
+    "BARC.L": "Barclays",
+    "BTRW.L": "Barratt Redrow",
+    "BP.L": "BP",
+    "BATS.L": "British American Tobacco",
+    "BLND.L": "British Land",
+    "BT-A.L": "BT Group",
+    "BNZL.L": "Bunzl",
+    "BRBY.L": "Burberry",
+    "CNA.L": "Centrica",
+    "CPG.L": "Compass Group",
+    "CCC.L": "Computacenter",
+    "CTEC.L": "Convatec",
+    "CRDA.L": "Croda International",
+    "DCC.L": "DCC Energy",
+    "DGE.L": "Diageo",
+    "DPLM.L": "Diploma",
+    "EZJ.L": "easyJet",
+    "EDV.L": "Endeavour Mining",
+    "EXPN.L": "Experian",
+    "FCIT.L": "F&C Investment Trust",
+    "FRES.L": "Fresnillo",
+    "GAW.L": "Games Workshop",
+    "GLEN.L": "Glencore",
+    "GSK.L": "GSK",
+    "HLN.L": "Haleon",
+    "HLMA.L": "Halma",
+    "HSX.L": "Hiscox",
+    "HWDN.L": "Howden Joinery",
+    "HSBA.L": "HSBC",
+    "ICG.L": "ICG",
+    "IHG.L": "IHG (InterContinental Hotels)",
+    "IMI.L": "IMI",
+    "IMB.L": "Imperial Brands",
+    "INF.L": "Informa",
+    "IAG.MC": "IAG (British Airways, Iberia)",
+    "ITRK.L": "Intertek",
+    "INVP.L": "Investec",
+    "ITH.L": "Ithaca Energy",
+    "JD.L": "JD Sports Fashion",
+    "BGEO.L": "Lion Finance Group",
+    "KGF.L": "Kingfisher",
+    "LAND.L": "Land Securities",
+    "LGEN.L": "Legal & General",
+    "LLOY.L": "Lloyds Banking Group",
+    "LMP.L": "LondonMetric Property",
+    "LSEG.L": "London Stock Exchange Group",
+    "MNG.L": "M&G",
+    "MKS.L": "Marks & Spencer",
+    "MRO.L": "Melrose Industries",
+    "NG.L": "National Grid",
+    "NWG.L": "NatWest Group",
+    "NXT.L": "Next",
+    "PSON.L": "Pearson",
+    "PSH.L": "Pershing Square Holdings",
+    "PCT.L": "Polar Capital Technology Trust",
+    "PRU.L": "Prudential plc (Royaume-Uni)",
+    "RKT.L": "Reckitt",
+    "RTO.L": "Rentokil Initial",
+    "RIO.L": "Rio Tinto",
+    "RR.L": "Rolls-Royce",
+    "SGE.L": "Sage Group",
+    "SBRY.L": "Sainsbury's",
+    "SMT.L": "Scottish Mortgage Trust",
+    "SGRO.L": "SEGRO",
+    "SVT.L": "Severn Trent",
+    "SMIN.L": "Smiths Group",
+    "SN.L": "Smith & Nephew",
+    "SPX.L": "Spirax Group",
+    "SSE.L": "SSE",
+    "STAN.L": "Standard Chartered",
+    "SDLF.L": "Standard Life",
+    "STJ.L": "St. James's Place",
+    "TSCO.L": "Tesco",
+    "BBOX.L": "Tritax Big Box",
+    "UU.L": "United Utilities",
+    "VOD.L": "Vodafone",
+    "WEIR.L": "Weir Group",
+    "WTB.L": "Whitbread",
+    "WPP.L": "WPP",
+    "A2A.MI": "A2A",
+    "AMP.MI": "Amplifon",
+    "AVIO.MI": "Avio",
+    "AZM.MI": "Azimut",
+    "BGN.MI": "Banca Generali",
+    "BMED.MI": "Banca Mediolanum",
+    "BMPS.MI": "Banca Monte dei Paschi di Siena",
+    "BAMI.MI": "Banco BPM",
+    "BPE.MI": "BPER Banca",
+    "BC.MI": "Brunello Cucinelli",
+    "BZU.MI": "Buzzi",
+    "CPR.MI": "Campari",
+    "ENEL.MI": "Enel",
+    "ENI.MI": "Eni",
+    "RACE.MI": "Ferrari",
+    "FCT.MI": "Fincantieri",
+    "FBK.MI": "FinecoBank",
+    "G.MI": "Generali",
+    "HER.MI": "Hera",
+    "ISP.MI": "Intesa Sanpaolo",
+    "INW.MI": "INWIT",
+    "IG.MI": "Italgas",
+    "LDO.MI": "Leonardo",
+    "LTMC.MI": "Lottomatica",
+    "MB.MI": "Mediobanca",
+    "MONC.MI": "Moncler",
+    "NEXI.MI": "Nexi",
+    "PIRC.MI": "Pirelli & C.",
+    "PST.MI": "Poste Italiane",
+    "PRY.MI": "Prysmian",
+    "SPM.MI": "Saipem",
+    "SRG.MI": "Snam",
+    "TPRO.MI": "Technoprobe",
+    "TIT.MI": "Telecom Italia",
+    "TEN.MI": "Tenaris",
+    "TRN.MI": "Terna",
+    "UCG.MI": "UniCredit",
+    "UNI.MI": "Unipol",
+    "NOVN.SW": "Novartis",
+    "ROP.SW": "Roche",
+    "NESN.SW": "Nestlé",
+    "ABBN.SW": "ABB",
+    "UBSG.SW": "UBS",
+    "CFR.SW": "Richemont",
+    "ZURN.SW": "Zurich Insurance",
+    "HOLN.SW": "Holcim",
+    "SREN.SW": "Swiss Re",
+    "LONN.SW": "Lonza Group",
+    "GIVN.SW": "Givaudan",
+    "ALC.SW": "Alcon",
+    "SIKA.SW": "Sika",
+    "AMRZ.SW": "Amrize",
+    "SLHN.SW": "Swiss Life",
+    "GEBN.SW": "Geberit",
+    "PGHN.SW": "Partners Group",
+    "LOGN.SW": "Logitech",
+    "GALD.SW": "Galderma",
+    "SDZ.SW": "Sandoz",
+    "ADDT-B.ST": "Addtech",
+    "ALFA.ST": "Alfa Laval",
+    "ASSA-B.ST": "Assa Abloy",
+    "ATCO-A.ST": "Atlas Copco",
+    "BOL.ST": "Boliden",
+    "EPI-A.ST": "Epiroc",
+    "EQT.ST": "EQT",
+    "ERIC-B.ST": "Ericsson",
+    "ESSITY-B.ST": "Essity",
+    "EVO.ST": "Evolution",
+    "HM-B.ST": "H&M",
+    "HEXA-B.ST": "Hexagon",
+    "INDU-C.ST": "Industrivärden",
+    "INVE-B.ST": "Investor",
+    "LIFCO-B.ST": "Lifco",
+    "NIBE-B.ST": "Nibe",
+    "NDA-FI.HE": "Nordea",
+    "SAAB-B.ST": "Saab",
+    "SAND.ST": "Sandvik",
+    "SEB-A.ST": "SEB (banque suédoise)",
+    "SKA-B.ST": "Skanska",
+    "SKF-B.ST": "SKF",
+    "SCA-B.ST": "SCA",
+    "SHB-A.ST": "Svenska Handelsbanken",
+    "SWED-A.ST": "Swedbank",
+    "TEL2-B.ST": "Tele2",
+    "TELIA.ST": "Telia",
+    "VOLV-B.ST": "Volvo",
+    "A5G.IR": "AIB Group",
+    "BIRG.IR": "Bank of Ireland",
+    "C5H.IR": "Cairn Homes",
+    "EG7.IR": "FBD Holdings",
+    "GL9.IR": "Glanbia",
+    "GVR.IR": "Glenveagh Properties",
+    "GRP.L": "Greencoat Renewables",
+    "HMSO.L": "Hammerson",
+    "IRES.IR": "Irish Residential Properties",
+    "KMR.L": "Kenmare Resources",
+    "KRZ.IR": "Kerry Group",
+    "KRX.IR": "Kingspan",
+    "OIZ.IR": "Origin Enterprises",
+    "PTSB.IR": "Permanent TSB",
+    "RYA.IR": "Ryanair",
+    "UPR.IR": "Uniphar",
+    "HSW.L": "Hostelworld",
+    "SAN.MC": "Banco Santander",
+    "IBE.MC": "Iberdrola",
+    "BBVA.MC": "BBVA",
+    "ITX.MC": "Inditex",
+    "CABK.MC": "CaixaBank",
+    "FER.MC": "Ferrovial",
+    "AMS.MC": "Amadeus",
+    "AENA.MC": "Aena",
+    "ACS.MC": "ACS",
+    "TEF.MC": "Telefónica",
+    "CLNX.MC": "Cellnex",
+    "REP.MC": "Repsol",
+    "SAB.MC": "Banco Sabadell",
+    "ELE.MC": "Endesa",
+    "BKT.MC": "Bankinter",
+    "ANA.MC": "Acciona",
+    "RED.MC": "Redeia",
+    "MAP.MC": "Mapfre",
+    "MRL.MC": "Merlin Properties",
+    "IDR.MC": "Indra",
+    "UNI.MC": "Unicaja",
+    "NTGY.MC": "Naturgy",
+    "GRF.MC": "Grifols",
+    "FDR.MC": "Fluidra",
+    "ENG.MC": "Enagás",
+    "LOG.MC": "Logista",
+    "SCYR.MC": "Sacyr",
+    "ACX.MC": "Acerinox",
+    "PUIG.MC": "Puig Brands",
+    "COL.MC": "Colonial SFL",
+    "ROVI.MC": "Rovi",
+    "SLR.MC": "Solaria",
+    "TRE.MC": "Técnicas Reunidas",
+    "MAERSK-B.CO": "Maersk",
+    "ALSYDB.CO": "AL Sydbank",
+    "AMBU-B.CO": "Ambu",
+    "CARL-B.CO": "Carlsberg",
+    "COLO-B.CO": "Coloplast",
+    "DANSKE.CO": "Danske Bank",
+    "DEMANT.CO": "Demant",
+    "DSV.CO": "DSV",
+    "FLS.CO": "FLSmidth",
+    "GMAB.CO": "Genmab",
+    "GN.CO": "GN Store Nord",
+    "ISS.CO": "ISS",
+    "JYSK.CO": "Jyske Bank",
+    "NKT.CO": "NKT",
+    "NOVO-B.CO": "Novo Nordisk",
+    "NSIS-B.CO": "Novonesis",
+    "PNDORA.CO": "Pandora",
+    "ROCK-B.CO": "Rockwool",
+    "RBREW.CO": "Royal Unibrew",
+    "TRMD-A.CO": "Torm",
+    "TRYG.CO": "Tryg",
+    "VWS.CO": "Vestas",
+    "ZEAL.CO": "Zealand Pharma",
+    "ORSTED.CO": "Ørsted",
+    "BITTI.HE": "Bittium",
+    "ELISA.HE": "Elisa",
+    "FORTUM.HE": "Fortum",
+    "HIAB.HE": "Hiab",
+    "HUH1V.HE": "Huhtamäki",
+    "KEMIRA.HE": "Kemira",
+    "KESKOB.HE": "Kesko",
+    "LUMO.HE": "Lumo Kodit (ex-Kojamo)",
+    "KNEBV.HE": "Kone",
+    "KCR.HE": "Konecranes",
+    "MANTA.HE": "Mandatum",
+    "METSO.HE": "Metso",
+    "NESTE.HE": "Neste",
+    "NOKIA.HE": "Nokia",
+    "TYRES.HE": "Nokian Tyres",
+    "ORNBV.HE": "Orion",
+    "OUT1V.HE": "Outokumpu",
+    "QTCOM.HE": "Qt Group",
+    "SAMPO.HE": "Sampo",
+    "STERV.HE": "Stora Enso",
+    "TIETO.HE": "Tieto",
+    "UPM.HE": "UPM-Kymmene",
+    "VALMT.HE": "Valmet",
+    "WRT1V.HE": "Wärtsilä",
+    "ADS.DE": "Adidas",
+    "ALV.DE": "Allianz",
+    "BAS.DE": "BASF",
+    "BAYN.DE": "Bayer",
+    "BEI.DE": "Beiersdorf",
+    "BMW.DE": "BMW",
+    "BNR.DE": "Brenntag",
+    "CBK.DE": "Commerzbank",
+    "CON.DE": "Continental",
+    "DTG.DE": "Daimler Truck",
+    "DBK.DE": "Deutsche Bank",
+    "DB1.DE": "Deutsche Börse",
+    "DHL.DE": "DHL",
+    "DTE.DE": "Deutsche Telekom",
+    "EOAN.DE": "E.ON",
+    "FRE.DE": "Fresenius",
+    "FME.DE": "Fresenius Medical Care",
+    "G1A.DE": "GEA Group",
+    "HNR1.DE": "Hannover Rück",
+    "HEI.DE": "Heidelberg Materials",
+    "HEN3.DE": "Henkel",
+    "HOT.DE": "Hochtief",
+    "IFX.DE": "Infineon",
+    "MBG.DE": "Mercedes-Benz Group",
+    "MRK.DE": "Merck KGaA",
+    "MTX.DE": "MTU Aero Engines",
+    "MUV2.DE": "Munich Re",
+    "QIA.DE": "Qiagen",
+    "RHM.DE": "Rheinmetall",
+    "RWE.DE": "RWE",
+    "SAP.DE": "SAP",
+    "G24.DE": "Scout24",
+    "SIE.DE": "Siemens",
+    "ENR.DE": "Siemens Energy",
+    "SHL.DE": "Siemens Healthineers",
+    "SY1.DE": "Symrise",
+    "VOW3.DE": "Volkswagen",
+    "VNA.DE": "Vonovia",
+    "ZAL.DE": "Zalando",
 }
 # --------------------------------------------------------
 
@@ -749,9 +1271,20 @@ def niveaux(cours, plus_bas, mm50):
             "gain_pct": gain / cours * 100, "ratio": ratio, "verdict": verdict}
 
 
+def marche(code):
+    """Bourse d'une action, d'après la fin de son code Yahoo (« PA » pour Paris, « US » pour les actions américaines)."""
+    fin = code.rpartition(".")[2] if "." in code else ""
+    return fin if fin in MARCHES else "US"
+
+
 def devise(code):
-    """Devise de cotation affichée par Yahoo (et par ProRealTime) : € pour Paris, $ pour les actions américaines."""
-    return "€" if code.endswith(".PA") else "$"
+    """Devise de cotation affichée par Yahoo : € pour Paris, $ pour les actions américaines, p (pence) pour Londres, etc."""
+    return DEVISES_A_PART.get(code) or MARCHES[marche(code)][0]
+
+
+def decimales(cours):
+    """Nombre de décimales à afficher : 3 sous 5, sinon le stop serait arrondi trop fort."""
+    return 3 if abs(cours) < 5 else 2
 
 
 def taux_eurusd(demo=False):
@@ -765,6 +1298,26 @@ def taux_eurusd(demo=False):
         return v if 0.5 < v < 2 else None
     except Exception:
         return None
+
+
+def taux_changes(demo=False, usd=None):
+    """Unités de chaque devise dans 1 euro (dernière clôture Yahoo). Une devise indisponible est absente du résultat."""
+    if demo:
+        return {"$": 1.10, "p": 85.0, "CHF": 0.95, "SEK": 11.2, "DKK": 7.46, "NOK": 11.5}
+    sortie = {"$": usd} if usd else {}
+    try:
+        import yfinance as yf
+        h = yf.download([c for c, _ in CHANGES.values()], period="5d", interval="1d", group_by="ticker", progress=False, auto_adjust=True)
+    except Exception:
+        return sortie
+    for dv, (code, mult) in CHANGES.items():
+        try:
+            v = float(h[code]["Close"].dropna().iloc[-1])
+            if v > 0 and dv not in sortie:
+                sortie[dv] = v * mult
+        except Exception:
+            continue
+    return sortie
 
 
 def donnees_demo(codes):
@@ -796,8 +1349,8 @@ def classement_hausses(donnees, zones):
 
 
 def ticker_prt(code):
-    """Ticker à coller dans la recherche de ProRealTime (le suffixe .PA de Yahoo est retiré)."""
-    return code.removesuffix(".PA")
+    """Ticker à coller dans la recherche de ProRealTime (la fin du code Yahoo, .PA par exemple, est retirée)."""
+    return code if marche(code) == "US" else code.rpartition(".")[0]
 
 
 CSS = r""":root{color-scheme:dark;
@@ -1111,11 +1664,18 @@ var esc=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){r
 var nf=function(v,d){d=d==null?2:d;return Number(v+0).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d})};
 var rd=function(v,d){var k=Math.pow(10,d);return Math.round(v*k)/k};
 var sg=function(v){return v>0?"+":(v<0?"−":"")};
+/* cours en monnaie de cotation : 3 décimales sous 5, sinon le stop serait arrondi trop fort */
+var np=function(v){return nf(v,Math.abs(v)<5?3:2)};
 var eur=function(v,d){return nf(v,d)+"\u00a0€"};
 var eurS=function(v,d){d=d==null?2:d;return sg(rd(v,d))+nf(Math.abs(v),d)+"\u00a0€"};
 var pc=function(v,d){d=d==null?1:d;return sg(rd(v,d))+nf(Math.abs(v),d)+"\u00a0%"};
 var sum=function(a){return a.reduce(function(x,y){return x+y},0)};
-var dev=function(c){return /\.PA$/.test(c)?"€":"$"};
+var dev=function(c){return (D.dv||{})[c]||(/\.PA$/.test(c)?"€":"$")};
+/* unités de la devise d dans 1 euro (1 pour l'euro, null si inconnu) ; Bourse d'une action, d'après la fin de son code */
+var txDe=function(d){return d==="€"?1:(d==="$"?D.taux:(D.tx||{})[d])||null};
+var place=function(c){var m=/\.([A-Z]+)$/.exec(c);return m?m[1]:"US"};
+var DEVN={"€":"euros","$":"dollars","p":"pence, 100 p = 1 livre","CHF":"francs suisses","SEK":"couronnes suédoises","DKK":"couronnes danoises","NOK":"couronnes norvégiennes"};
+var optDev=function(d){return '<option value="'+d+'">'+d+' ('+DEVN[d]+')</option>'};
 var fd=function(s){return s?s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4):""};
 var today=function(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)};
 var cl=function(v){return v>0?"gain":(v<0?"perte":"")};
@@ -1123,9 +1683,10 @@ var pill=function(v,txt){return '<span class="pill '+(v>0?"g":(v<0?"p":""))+'">'
 
 var NOM=function(c){return D.noms[c]||c};
 var TICK=function(c){return D.ticks[c]||c.replace(/\.PA$/,"")};
+var AUTRES="Autre Europe";
 var ZONE=function(c){return D.zones[c]||""};
-var indice=function(z){return /Euronext/.test(z)?"Euronext Paris":(/S&P/.test(z)?"S&P 500":"Nasdaq")};
-var ORDRE=["Euronext Paris","S&P 500","Nasdaq"];
+var ORDRE=D.ordre;
+var indice=function(z){return z.split(" + ")[0]};
 function groupes(liste,get){var o=[];ORDRE.forEach(function(n){var g=liste.filter(function(x){return indice(ZONE(get(x)))===n});if(g.length)o.push([n,g])});return o}
 var yahoo=function(c){return "https://fr.finance.yahoo.com/quote/"+encodeURIComponent(c)};
 var RK="reglages_ha_v1";
@@ -1144,7 +1705,7 @@ function evtChips(c){
   return o?'<div class="evts">'+o+'</div>':"";
 }
 function taille(s,prix,d){
-  var fx=d==="$"?D.taux:1;
+  var fx=txDe(d);
   if(!fx||!(R.risque>0)||prix==null||!(prix>s.stop))return "";
   var perte=(prix-s.stop)/fx,n=Math.floor(R.risque/perte),cout=n*prix/fx;
   var v=n>=1?n+" action"+(n>1?"s":"")+'<small>≈ '+eur(cout,0)+' investis</small>':'Moins d\'une action<small>le stop est trop large pour ce montant</small>';
@@ -1194,6 +1755,7 @@ function actualiser(auto){
       codes.forEach(function(c){var e=C[c];if(e&&e.p>0){LIVE.px[c]={px:e.p,prev:e.v>0?e.v:null,date:e.t?hParis(e.t):"",bas:e.b>0?e.b:null,jour:e.t?jourParis(e.t):""};ok++}});
       var fx=C["EURUSD=X"];
       if(fx&&fx.p>0.5&&fx.p<2.5){D.taux=fx.p;LIVE.fx=true}
+      Object.keys(D.fx).forEach(function(d){var e=C[D.fx[d][0]];if(d!=="$"&&e&&e.p>0){D.tx=D.tx||{};D.tx[d]=e.p*D.fx[d][1]}});
       LIVE.busy=false;LIVE.n=codes.length;LIVE.ok=ok;LIVE.gen=j.genere||null;
       if(ok>0)LIVE.t=Date.now();
       LIVE.err=ok===0?"Aucune de tes actions n'est dans le fichier des cours.":(ok<codes.length?(codes.length-ok)+" action(s) absente(s) du fichier : leur cours reste celui de la dernière clôture.":null);
@@ -1240,9 +1802,11 @@ function etatLive(){
 /* « Sur la séance » : de 0 h à 23 h 59 (heure de Paris). Une action ne compte que si son dernier cours date d'aujourd'hui ;
    avant l'ouverture de sa Bourse elle vaut 0, après la fermeture sa variation reste jusqu'à minuit. Sans cours en direct : inconnu. */
 var duJour=function(L){return !!L&&L.jour!==""&&L.jour===jourParis(Date.now()/1000)};
-var fxOf=function(p){return p.dev==="$"?(D.taux||p.taux||null):1};
+var fxOf=function(p){return txDe(p.dev)||p.taux||null};
+/* position saisie avant que l'action soit suivie, dans une autre monnaie que celle de sa Bourse : on garde le cours saisi à la main */
+var autreDev=function(p){return !!D.noms[p.code]&&dev(p.code)!==p.dev};
 function valeur(p){
-  var L=LIVE.px[p.code],k=L?[L.px,L.prev,L.date]:cours(p.code),nat=k?k[0]:(p.manuel!=null?p.manuel:null);
+  var L=autreDev(p)?null:LIVE.px[p.code],k=autreDev(p)?null:L?[L.px,L.prev,L.date]:cours(p.code),nat=k?k[0]:(p.manuel!=null?p.manuel:null);
   if(nat==null)return null;
   var fx=fxOf(p);if(!fx)return {nat:nat,noFx:true};
   var cur=nat/fx,cost=p.qty*p.pru+(p.frais||0),val=p.qty*cur,prev=L?(duJour(L)?L.prev:nat):null;
@@ -1250,7 +1814,7 @@ function valeur(p){
     day:prev!=null?p.qty*(nat-prev)/fx:null,dayPct:prev?(nat/prev-1)*100:null,date:k?k[2]:null,manuel:!k,live:!!L};
 }
 /* stop atteint : cours actuel au stop ou en dessous, ou plus bas de la séance au stop ou en dessous (sauf le jour de l'achat, où ce plus bas peut précéder l'achat) */
-function basStop(p){var L=LIVE.px[p.code];return p.stop!=null&&L&&L.bas!=null&&L.bas<=p.stop&&L.jour&&p.date&&p.date<L.jour?L.bas:null}
+function basStop(p){var L=autreDev(p)?null:LIVE.px[p.code];return p.stop!=null&&L&&L.bas!=null&&L.bas<=p.stop&&L.jour&&p.date&&p.date<L.jour?L.bas:null}
 function etatPos(p,v){
   if(!v||v.noFx&&false)return null;
   if(p.stop!=null&&(v.nat<=p.stop||basStop(p)!=null))return "ko";
@@ -1262,13 +1826,13 @@ function alerteStop(){
   if(!l.length)return "";
   return '<div class="alerte-stop" role="alert"><div><b>Stop atteint sur '+l.length+' action'+(l.length>1?"s":"")+'</b><ul>'+l.map(function(r){
     var p=r.p,v=r.v,d=" "+p.dev;
-    return '<li>'+esc(p.nom||NOM(p.code))+' : stop '+nf(p.stop)+d+', '+(v.nat<=p.stop?"cours "+nf(v.nat)+d:"plus bas de la séance "+nf(basStop(p))+d+", cours remonté à "+nf(v.nat)+d)+(v.date?" ("+esc(v.date)+")":"")+'</li>'}).join("")+
+    return '<li>'+esc(p.nom||NOM(p.code))+' : stop '+np(p.stop)+d+', '+(v.nat<=p.stop?"cours "+np(v.nat)+d:"plus bas de la séance "+np(basStop(p))+d+", cours remonté à "+np(v.nat)+d)+(v.date?" ("+esc(v.date)+")":"")+'</li>'}).join("")+
     '</ul></div>'+(S.tab==="portefeuille"?"":'<button type="button" class="btn petit pri" data-act="aller" data-t="portefeuille">Voir mes positions</button>')+'</div>';
 }
 /* vente selon les règles officielles 2027 (hors stop) : doji rouge, le jour de l'achat ou après, puis bougie rouge ; ou durée maximale. Même calcul que vente_officielle() */
 function venteOff(p){
   if(!p.date||!D.ventes)return null;
-  var js=(D.seances[dev(p.code)]||[]).filter(function(d){return d>=p.date}),n=js.length,fin=D.duree_vente-1;
+  var js=(D.seances[place(p.code)]||[]).filter(function(d){return d>=p.date}),n=js.length,fin=D.duree_vente-1;
   if(!cours(p.code))return null;
   var v=(D.ventes[p.code]||[]).filter(function(x){return x[0]>=p.date})[0];
   if(v&&n<130&&js.indexOf(v[1])<fin)return "doji rouge puis bougie rouge le "+fd(v[1])+" : vendre à l'ouverture suivante";
@@ -1312,11 +1876,11 @@ function jauge(o){
   h+='<div class="tk s" style="left:'+f(X(o.stop))+'%"></div><div class="tk o" style="left:'+f(X(o.obj))+'%"></div>'+
     '<div class="mk'+(o.achat==null?" dj":"")+'" style="left:'+f(x)+'%"></div>'+haut("Cours",x);
   if(o.achat!=null&&Math.abs(X(o.achat)-x)>24)h+=haut("Achat",X(o.achat));
-  return h+'<span class="lb l">Stop '+nf(o.stop)+' '+o.dv+'</span><span class="lb r">Objectif '+nf(o.obj)+' '+o.dv+'</span></div>';
+  return h+'<span class="lb l">Stop '+np(o.stop)+' '+o.dv+'</span><span class="lb r">Objectif '+np(o.obj)+' '+o.dv+'</span></div>';
 }
 function verdict(r){return r>=2?["ok","favorable"]:(r>=1?["mid","moyen"]:["ko","défavorable"])}
 function rr(r){var v=verdict(r);return '<span class="rr '+v[0]+'">'+ICS[v[0]]+nf(r,1)+" "+v[1]+'</span>'}
-var eqv=function(v){return D.taux?eur(v/D.taux):""};
+var eqv=function(v,d){var f=txDe(d);return d!=="€"&&f?eur(v/f):""};
 
 /* infobulle */
 var tip=null,tipG=null;
@@ -1400,34 +1964,34 @@ function btns(c){
 }
 function carteSignal(s){
   var c=s.c,d=dev(c),k=cours(c),prix=k?k[0]:null;
-  var aria="Stop "+nf(s.stop)+" "+d+", cours "+nf(prix)+" "+d+", objectif "+nf(s.obj)+" "+d;
+  var aria="Stop "+np(s.stop)+" "+d+", cours "+np(prix)+" "+d+", objectif "+np(s.obj)+" "+d;
   var z=ZONE(c);
   return '<article class="pos t-'+verdict(s.ratio)[0]+'"><header><div class="id"><a class="nom" href="'+yahoo(c)+'" target="_blank" rel="noopener">'+esc(NOM(c))+'</a><span class="tick">'+esc(TICK(c))+'</span>'+(/\+/.test(z)?'<span class="tag">'+esc(z)+'</span>':"")+(s.nv?'<span class="tag new">Nouveau</span>':"")+'</div>'+
-    '<div class="px"><b>'+nf(prix)+" "+d+'</b>'+(d==="$"&&D.taux?'<small>≈ '+eqv(prix)+'</small>':'')+(k?'<small>clôture du '+esc(k[2])+'</small>':'')+'</div></header>'+
+    '<div class="px"><b>'+np(prix)+" "+d+'</b>'+(eqv(prix,d)?'<small>≈ '+eqv(prix,d)+'</small>':'')+(k?'<small>clôture du '+esc(k[2])+'</small>':'')+'</div></header>'+
     '<div>'+pill(s.p20,pc(s.p20)+" en 20 séances")+'</div>'+evtChips(c)+
     jauge({stop:s.stop,obj:s.obj,prix:prix,dv:d,aria:aria})+
-    '<dl class="faits"><div><dt>Stop</dt><dd>'+nf(s.stop)+" "+d+'<small>−'+nf(s.risque,1)+' %'+(d==="$"&&D.taux?" · ≈ "+eqv(s.stop):"")+'</small></dd></div>'+
-    '<div><dt>Objectif (MM50)</dt><dd>'+nf(s.obj)+" "+d+'<small>+'+nf(s.gain,1)+' %'+(d==="$"&&D.taux?" · ≈ "+eqv(s.obj):"")+'</small></dd></div>'+
+    '<dl class="faits"><div><dt>Stop</dt><dd>'+np(s.stop)+" "+d+'<small>−'+nf(s.risque,1)+' %'+(eqv(s.stop,d)?" · ≈ "+eqv(s.stop,d):"")+'</small></dd></div>'+
+    '<div><dt>Objectif (MM50)</dt><dd>'+np(s.obj)+" "+d+'<small>+'+nf(s.gain,1)+' %'+(eqv(s.obj,d)?" · ≈ "+eqv(s.obj,d):"")+'</small></dd></div>'+
     '<div><dt>Gain pour 1 de risque</dt><dd>'+rr(s.ratio)+'</dd></div>'+
     '<div><dt>Repli</dt><dd>'+s.j+' séance'+(s.j>1?"s":"")+'<small>'+pc(s.ecart)+' sous la MM50</small></dd></div>'+
-    '<div class="large"><dt>Acheter à l\'ouverture suivante (règles 2027)</dt><dd>'+(s.omin<s.obj?'entre '+nf(s.omin)+' et '+nf(s.obj)+" "+d+'<small>en dehors, le simulateur n\'achète pas</small>':'Pas d\'achat<small>le stop est trop proche de la MM50</small>')+'</dd></div>'+taille(s,prix,d)+'</dl>'+
+    '<div class="large"><dt>Acheter à l\'ouverture suivante (règles 2027)</dt><dd>'+(s.omin<s.obj?'entre '+np(s.omin)+' et '+np(s.obj)+" "+d+'<small>en dehors, pas d\'achat</small>':'Pas d\'achat<small>le stop est trop proche de la MM50</small>')+'</dd></div>'+taille(s,prix,d)+'</dl>'+
     '<div class="actions" style="margin-top:2px"><button type="button" class="btn pri petit" data-act="ajout" data-code="'+esc(c)+'">J\'ai acheté</button>'+btns(c)+'</div></article>';
 }
 function ligneRepli(r){
   var c=r.c,k=cours(c),d=dev(c);
   return '<li class="li"><div><a class="nom" style="font-size:15px" href="'+yahoo(c)+'" target="_blank" rel="noopener">'+esc(NOM(c))+'</a> <span class="tick">'+esc(TICK(c))+'</span>'+
     '<div class="meta">'+r.j+' séance'+(r.j>1?"s":"")+' sous la MM50, écart '+pc(r.ecart)+'</div>'+evtChips(c)+'</div>'+
-    '<div class="dr"><b>'+(k?nf(k[0])+" "+d:"")+'</b><div>'+pill(r.p20,pc(r.p20))+'</div></div></li>';
+    '<div class="dr"><b>'+(k?np(k[0])+" "+d:"")+'</b><div>'+pill(r.p20,pc(r.p20))+'</div></div></li>';
 }
 function ligneHisto(x){
   var c=x.c,d=dev(c),e=x.etat==="stop"?'<span class="etat ko">'+ICS.ko+'Stop touché</span>':(x.etat==="objectif"?'<span class="etat ok">'+ICS.ok+'Objectif atteint</span>':'<span class="pill">En cours</span>');
-  return '<li class="li"><div><a class="nom" style="font-size:15px" href="'+yahoo(c)+'" target="_blank" rel="noopener">'+esc(NOM(c))+'</a> <span class="tick">'+esc(TICK(c))+'</span><div class="meta">Clôture du signal '+nf(x.k)+' '+d+', stop '+nf(x.stop)+', objectif '+nf(x.obj)+'</div></div>'+
-    '<div class="dr"><b>'+nf(x.now)+' '+d+'</b><div>'+pill(x.since,pc(x.since)+' depuis')+'</div><div style="margin-top:4px">'+e+'</div></div></li>';
+  return '<li class="li"><div><a class="nom" style="font-size:15px" href="'+yahoo(c)+'" target="_blank" rel="noopener">'+esc(NOM(c))+'</a> <span class="tick">'+esc(TICK(c))+'</span><div class="meta">Clôture du signal '+np(x.k)+' '+d+', stop '+np(x.stop)+', objectif '+np(x.obj)+'</div></div>'+
+    '<div class="dr"><b>'+np(x.now)+' '+d+'</b><div>'+pill(x.since,pc(x.since)+' depuis')+'</div><div style="margin-top:4px">'+e+'</div></div></li>';
 }
 function filtre(liste){
   var q=S.q.trim().toLowerCase();
   return liste.filter(function(x){
-    if(S.ind!=="Tous"&&indice(ZONE(x.c))!==S.ind)return false;
+    var n=indice(ZONE(x.c));if(S.ind!=="Tous"&&(S.ind===AUTRES?ORDRE.indexOf(n)<3:n!==S.ind))return false;
     return !q||(NOM(x.c)+" "+TICK(x.c)+" "+x.c).toLowerCase().indexOf(q)>=0;
   });
 }
@@ -1442,7 +2006,7 @@ function vueApercu(){
     tuile("Gain ou perte latent",vide?"—":eurS(T.latent),vide?"":pc(T.pct)+" sur "+eur(T.cost,0)+" investis",cl(T.latent))+
     tuile("Gain ou perte réalisé",st?eurS(st.total):"—",st?st.n+" trade"+(st.n>1?"s":"")+" clôturé"+(st.n>1?"s":""):"Aucun trade clôturé",st?cl(st.total):"")+
     tuile("Signaux du jour",D.signaux.length,D.repli.length+" action"+(D.repli.length>1?"s":"")+" en repli sous la MM50","")+'</div>';
-  if(T.manquants)h+='<p class="aide" style="margin-top:10px">'+T.manquants+' position'+(T.manquants>1?"s":"")+' sans cours ou sans taux EUR/USD : non comptée'+(T.manquants>1?"s":"")+' dans les totaux.</p>';
+  if(T.manquants)h+='<p class="aide" style="margin-top:10px">'+T.manquants+' position'+(T.manquants>1?"s":"")+' sans cours ou sans taux de change : non comptée'+(T.manquants>1?"s":"")+' dans les totaux.</p>';
   var al=T.ok.filter(function(r){return etatPos(r.p,r.v)});
   if(al.length){
     h+='<section><h2>À traiter</h2><ul class="liste">'+al.map(function(r){var e=etatPos(r.p,r.v);
@@ -1476,7 +2040,7 @@ function note(){return '<p class="note">Page mise à jour le '+esc(D.maj)+'. Out
 function vueSignaux(){
   var h='<div class="tete"><div><h1>Signaux</h1><div class="sous">Clôture du '+esc(D.seance)+'. Conditions d\'achat des règles officielles 2027 : tendance haussière sur 6 mois et sur '+D.sem+' semaines, repli sous la MM50, puis doji Heikin Ashi.</div></div></div>';
   if(D.demo)h+='<div class="demo">Mode démo : cours fictifs, ne pas utiliser pour investir.</div>';
-  h+='<div class="outils"><div class="seg" role="group" aria-label="Indice">'+["Tous"].concat(ORDRE).map(function(n){return '<button type="button" data-act="ind" data-v="'+esc(n)+'" aria-pressed="'+(S.ind===n)+'">'+esc(n)+'</button>'}).join("")+'</div>'+
+  h+='<div class="outils"><div class="seg" role="group" aria-label="Indice">'+["Tous"].concat(ORDRE.slice(0,3),AUTRES).map(function(n){return '<button type="button" data-act="ind" data-v="'+esc(n)+'" aria-pressed="'+(S.ind===n)+'">'+esc(n)+'</button>'}).join("")+'</div>'+
     '<input class="recherche" id="q" type="search" placeholder="Rechercher un nom ou un ticker" value="'+esc(S.q)+'" aria-label="Rechercher"></div>'+
     '<div class="outils"><label class="reglage" for="risque">Perte maximale acceptée par trade<input id="risque" type="number" min="1" step="any" inputmode="decimal" value="'+R.risque+'"> €</label></div><div id="listes"></div>';
   AFTER.push(function(){var ri=$("#risque");if(ri)ri.addEventListener("input",function(){var v=parseFloat(String(ri.value).replace(",","."));if(v>0){R.risque=v;sauverR();listes()}})});
@@ -1501,21 +2065,21 @@ function listes(){
   el.innerHTML=h+'</section>';
 }
 
-var eqP=function(p,x){var f=fxOf(p);return p.dev==='$'&&f?eur(x/f):''};
+var eqP=function(p,x){var f=fxOf(p);return p.dev!=='€'&&f?eur(x/f):''};
 function cartePos(r){
   var p=r.p,v=r.v,d=p.dev,e=v?etatPos(p,v):null,k=cours(p.code),h='<article class="pos'+(e==="ko"?" t-ko":v&&!v.noFx?(v.latent>0?" t-ok":v.latent<0?" t-ko":""):"")+'"><header><div class="id"><a class="nom" href="'+yahoo(p.code)+'" target="_blank" rel="noopener">'+esc(p.nom||NOM(p.code))+'</a><span class="tick">'+esc(p.tick||TICK(p.code))+'</span></div>';
   if(v&&!v.noFx)h+='<div class="px"><b>'+eur(v.value)+'</b><small class="'+cl(v.latent)+'">'+eurS(v.latent)+" ("+pc(v.latentPct)+')</small></div>';
-  else h+='<div class="px"><b>—</b><small>'+(v?"Taux EUR/USD manquant":"Cours à saisir")+'</small></div>';
+  else h+='<div class="px"><b>—</b><small>'+(v?"Taux de change manquant":"Cours à saisir")+'</small></div>';
   h+='</header>'+evtChips(p.code);
   if(e)h+='<div><span class="etat '+e+'">'+ICS[e]+(e==="ko"?"Stop atteint":"Objectif atteint")+(v.live?"":" à la clôture")+'</span></div>';
-  if(v&&p.stop!=null&&p.obj!=null)h+=jauge({stop:p.stop,obj:p.obj,prix:v.nat,achat:p.pruNat,dv:d,aria:"Stop "+nf(p.stop)+" "+d+", achat "+nf(p.pruNat)+" "+d+", cours "+nf(v.nat)+" "+d+", objectif "+nf(p.obj)+" "+d});
-  h+='<dl class="faits"><div><dt>Quantité</dt><dd>'+nf(p.qty,p.qty%1?2:0)+'</dd></div><div><dt>Prix de revient</dt><dd>'+eur(p.pru)+(d==="$"?'<small>'+nf(p.pruNat)+' $</small>':"")+'</dd></div>';
+  if(v&&p.stop!=null&&p.obj!=null)h+=jauge({stop:p.stop,obj:p.obj,prix:v.nat,achat:p.pruNat,dv:d,aria:"Stop "+np(p.stop)+" "+d+", achat "+np(p.pruNat)+" "+d+", cours "+np(v.nat)+" "+d+", objectif "+np(p.obj)+" "+d});
+  h+='<dl class="faits"><div><dt>Quantité</dt><dd>'+nf(p.qty,p.qty%1?2:0)+'</dd></div><div><dt>Prix de revient</dt><dd>'+eur(p.pru)+(d!=="€"?'<small>'+np(p.pruNat)+' '+d+'</small>':"")+'</dd></div>';
   if(v){
-    h+='<div><dt>Cours'+(v.manuel?" saisi à la main":(v.live?" en direct ("+esc(v.date)+")":" à la clôture du "+esc(v.date)))+'</dt><dd>'+nf(v.nat)+" "+d+(d==="$"&&D.taux?'<small>≈ '+eur(v.nat/D.taux)+'</small>':"")+'</dd></div>';
+    h+='<div><dt>Cours'+(v.manuel?" saisi à la main":(v.live?" en direct ("+esc(v.date)+")":" à la clôture du "+esc(v.date)))+'</dt><dd>'+np(v.nat)+" "+d+(eqv(v.nat,d)?'<small>≈ '+eqv(v.nat,d)+'</small>':"")+'</dd></div>';
     h+='<div><dt>Sur la séance</dt><dd class="'+(v.dayPct!=null?cl(v.dayPct):"")+'">'+(v.dayPct!=null?pc(v.dayPct)+(v.day!=null&&!v.noFx?'<small>'+eurS(v.day)+'</small>':""):"—")+'</dd></div>';
   }
-  if(p.stop!=null)h+='<div><dt>Stop</dt><dd>'+nf(p.stop)+" "+d+(eqP(p,p.stop)?'<small>≈ '+eqP(p,p.stop)+'</small>':"")+(v?'<small>'+pc((p.stop/v.nat-1)*100)+' du cours</small>':"")+'</dd></div>';
-  if(p.obj!=null)h+='<div><dt>Objectif</dt><dd>'+nf(p.obj)+" "+d+(eqP(p,p.obj)?'<small>≈ '+eqP(p,p.obj)+'</small>':"")+(v?'<small>'+pc((p.obj/v.nat-1)*100)+' du cours</small>':"")+'</dd></div>';
+  if(p.stop!=null)h+='<div><dt>Stop</dt><dd>'+np(p.stop)+" "+d+(eqP(p,p.stop)?'<small>≈ '+eqP(p,p.stop)+'</small>':"")+(v?'<small>'+pc((p.stop/v.nat-1)*100)+' du cours</small>':"")+'</dd></div>';
+  if(p.obj!=null)h+='<div><dt>Objectif</dt><dd>'+np(p.obj)+" "+d+(eqP(p,p.obj)?'<small>≈ '+eqP(p,p.obj)+'</small>':"")+(v?'<small>'+pc((p.obj/v.nat-1)*100)+' du cours</small>':"")+'</dd></div>';
   h+='</dl>'+(p.note?blocCom("Commentaire d'achat",p.note):"")+'<div class="actions" style="margin-top:2px"><button type="button" class="btn pri petit" data-act="vendre" data-id="'+p.id+'">Vendre</button><button type="button" class="btn petit" data-act="modifier" data-id="'+p.id+'">Modifier</button>'+btns(p.code)+'</div></article>';
   return h;
 }
@@ -1550,7 +2114,7 @@ function vuePortefeuille(){
     var rows=T.rows.slice().sort(function(a,b){return (b.v&&b.v.value||0)-(a.v&&a.v.value||0)});
     h+='<section><h2>Positions <span class="n">'+rows.length+'</span></h2><div class="grille">'+rows.map(cartePos).join("")+'</div></section>';
   }
-  return h+'<p class="note">Ton portefeuille est enregistré dans ce navigateur, sur cet appareil, et n\'est envoyé nulle part, sauf la liste des alertes iPhone si tu les actives (actions, stops et dates d\'achat). Pour le retrouver sur un autre appareil, utilise « Exporter ou importer ». Les valeurs en euros des actions américaines utilisent le taux EUR/USD de la dernière clôture ou de la dernière actualisation : c\'est une estimation, ton courtier peut appliquer un autre taux.</p>';
+  return h+'<p class="note">Ton portefeuille est enregistré dans ce navigateur, sur cet appareil, et n\'est envoyé nulle part, sauf la liste des alertes iPhone si tu les actives (actions, stops et dates d\'achat). Pour le retrouver sur un autre appareil, utilise « Exporter ou importer ». Les valeurs en euros des actions cotées dans une autre monnaie utilisent le taux de change de la dernière clôture ou de la dernière actualisation : c\'est une estimation, ton courtier peut appliquer un autre taux.</p>';
 }
 /* objectif annuel 2027 : +1 % par mois (composé), suivi mois par mois. Données stockées dans P.obj27, donc exportées avec le portefeuille. */
 var ANNEE=2027,TX=0.01,CIBLE_AN=Math.pow(1+TX,12)-1;
@@ -2114,35 +2678,41 @@ function formPosition(p,pre){
   pre=pre||{};var edit=!!p,code=p?p.code:(pre.code||"");
   var lib=code?(D.noms[code]?NOM(code)+" ("+TICK(code)+")":code):"";
   var opts=Object.keys(D.noms).map(function(c){return '<option value="'+esc(NOM(c)+" ("+TICK(c)+")")+'">'}).join("");
-  var h='<h2>'+(edit?"Modifier la position":"Ajouter une position")+'</h2><p class="aide" style="margin:0">Saisis ce que tu as réellement payé, en euros ou en dollars.</p><form id="fp" novalidate><div class="champs">'+
+  var h='<h2>'+(edit?"Modifier la position":"Ajouter une position")+'</h2><p class="aide" style="margin:0">Saisis ce que tu as réellement payé, en euros ou dans la monnaie de cotation.</p><form id="fp" novalidate><div class="champs">'+
    '<div class="champ large"><label for="f-code">Action</label><input id="f-code" list="dl" autocomplete="off" placeholder="Nom ou ticker (par exemple Engie, AAPL)" value="'+esc(lib)+'"'+((edit||pre.code)?" readonly":"")+'><datalist id="dl">'+opts+'</datalist></div>'+
-   '<div class="champ g-nat" hidden><label for="f-natdev">Devise de cotation</label><select id="f-natdev"><option value="€">€ (euros)</option><option value="$">$ (dollars)</option></select></div>'+
+   '<div class="champ g-nat" hidden><label for="f-natdev">Devise de cotation</label><select id="f-natdev">'+Object.keys(DEVN).map(optDev).join("")+'</select></div>'+
    '<div class="champ"><label for="f-qty">Quantité</label><input id="f-qty" type="number" step="any" min="0" inputmode="decimal" value="'+(p?p.qty:"")+'"></div>'+
    '<div class="champ"><label for="f-px">Prix payé par action</label><input id="f-px" type="number" step="any" min="0" inputmode="decimal" value="'+(p&&p.saisi!=null?p.saisi:"")+'"></div>'+
    '<div class="champ g-dev" hidden><label for="f-dev">Devise du prix payé</label><select id="f-dev"><option value="€">€ (euros)</option><option value="$">$ (dollars)</option></select></div>'+
-   '<div class="champ g-taux" hidden><label for="f-taux">Taux (1 € = … $)</label><input id="f-taux" type="number" step="any" min="0" inputmode="decimal" value="'+(p&&p.taux?p.taux:(D.taux?D.taux.toFixed(4):""))+'"></div>'+
+   '<div class="champ g-taux" hidden><label for="f-taux">Taux (1 € = … <span class="u-tx"></span>)</label><input id="f-taux" type="number" step="any" min="0" inputmode="decimal" value=""></div>'+
    '<div class="champ"><label for="f-date">Date d\'achat</label><input id="f-date" type="date" value="'+(p?p.date:today())+'"></div>'+
    '<div class="champ"><label for="f-frais">Frais d\'achat (€, facultatif)</label><input id="f-frais" type="number" step="any" min="0" inputmode="decimal" value="'+(p&&p.frais?p.frais:"")+'"></div>'+
-   '<div class="champ"><label for="f-stop">Stop <span class="u-nat"></span></label><input id="f-stop" type="number" step="any" min="0" inputmode="decimal" value="'+(p&&p.stop!=null?p.stop:(pre.stop!=null?pre.stop.toFixed(2):""))+'"></div>'+
-   '<div class="champ"><label for="f-obj">Objectif <span class="u-nat"></span></label><input id="f-obj" type="number" step="any" min="0" inputmode="decimal" value="'+(p&&p.obj!=null?p.obj:(pre.obj!=null?pre.obj.toFixed(2):""))+'"></div>'+
+   '<div class="champ"><label for="f-stop">Stop <span class="u-nat"></span></label><input id="f-stop" type="number" step="any" min="0" inputmode="decimal" value="'+(p&&p.stop!=null?p.stop:(pre.stop!=null?pre.stop.toFixed(pre.stop<5?3:2):""))+'"></div>'+
+   '<div class="champ"><label for="f-obj">Objectif <span class="u-nat"></span></label><input id="f-obj" type="number" step="any" min="0" inputmode="decimal" value="'+(p&&p.obj!=null?p.obj:(pre.obj!=null?pre.obj.toFixed(pre.obj<5?3:2):""))+'"></div>'+
    '<div class="champ g-man large" hidden><label for="f-man">Dernier cours connu (cette action n\'est pas suivie par le scanner)</label><input id="f-man" type="number" step="any" min="0" inputmode="decimal" value="'+(p&&p.manuel!=null?p.manuel:"")+'"></div>'+
    champCom("f-note","Commentaire d'achat (facultatif)",p?p.note:"",PH_ACHAT)+
    '</div><div class="recap" id="f-recap" aria-live="polite"></div><p class="erreur" id="f-err" role="alert"></p><div class="pied">'+
    (edit?'<button type="button" class="btn danger" data-act="suppr-pos" data-id="'+p.id+'" style="margin-right:auto">Supprimer la position</button>':"")+
    '<button type="button" class="btn" data-act="fermer">Annuler</button><button type="submit" class="btn pri">Enregistrer</button></div></form>';
   ouvrir(h,function(){
-    if(p){$("#f-dev").value=p.devSaisie||"€";if(!D.noms[p.code])$("#f-natdev").value=p.dev}
+    if(p&&!D.noms[p.code])$("#f-natdev").value=p.dev;
+    var ndVu="";
     function etat(){
       var txt=$("#f-code").value,c=resoudre(txt)||txt.trim().toUpperCase(),connu=!!D.noms[c],nd=connu?dev(c):($("#f-natdev").value||dev(c));
-      $(".g-nat").hidden=connu||!c;$(".g-man").hidden=connu||!c;$(".g-dev").hidden=nd!=="$";$(".g-taux").hidden=nd!=="$";
+      $(".g-nat").hidden=connu||!c;$(".g-man").hidden=connu||!c;$(".g-dev").hidden=nd==="€";$(".g-taux").hidden=nd==="€";
+      if(nd!==ndVu){     /* la monnaie de cotation change : adapter le choix de devise et le taux proposé */
+        ndVu=nd;var mien=p&&p.dev===nd,t=mien&&p.taux?p.taux:(nd==="€"?null:txDe(nd));
+        $("#f-dev").innerHTML=optDev("€")+(nd==="€"?"":optDev(nd));$("#f-dev").value=mien&&p.devSaisie===nd?nd:"€";
+        $("#f-taux").value=t?(mien&&p.taux?t:t.toFixed(4)):"";$(".u-tx").textContent=nd;
+      }
       $$(".u-nat").forEach(function(s){s.textContent="(en "+nd+")"});
       return {c:c,connu:connu,nd:nd};
     }
     function calc(){
-      var e=etat(),qty=num("#f-qty"),px=num("#f-px"),tx=num("#f-taux"),fr=num("#f-frais")||0,st=num("#f-stop"),ob=num("#f-obj"),dvs=e.nd==="$"?$("#f-dev").value:"€",pru=null,nat=null;
+      var e=etat(),qty=num("#f-qty"),px=num("#f-px"),tx=num("#f-taux"),fr=num("#f-frais")||0,st=num("#f-stop"),ob=num("#f-obj"),dvs=e.nd!=="€"?$("#f-dev").value:"€",pru=null,nat=null;
       if(px>0){if(e.nd==="€"){pru=nat=px}else if(dvs==="€"){pru=px;if(tx>0)nat=px*tx}else{nat=px;if(tx>0)pru=px/tx}}
       var l=[];
-      if(e.nd==="$"&&nat!=null)l.push("Niveau d'achat sur ProRealTime : <b>"+nf(nat)+" $</b>");
+      if(e.nd!=="€"&&nat!=null)l.push("Niveau d'achat sur ProRealTime : <b>"+nf(nat)+" "+e.nd+"</b>");
       if(pru!=null&&qty>0)l.push("Prix de revient : <b>"+eur(pru)+"</b> par action, <b>"+eur(pru*qty+fr)+"</b> au total frais compris");
       if(nat!=null&&st!=null&&ob!=null){
         if(nat<=st)l.push('<span class="perte">Ton prix est au niveau du stop ou en dessous.</span>');
@@ -2159,12 +2729,12 @@ function formPosition(p,pre){
       if(!r.e.c)return void(err.textContent="Choisis une action.");
       if(!(r.qty>0))return void(err.textContent="Entre une quantité supérieure à 0.");
       if(!(r.px>0))return void(err.textContent="Entre le prix payé par action.");
-      if(r.pru==null||r.nat==null)return void(err.textContent="Entre le taux EUR/USD pour convertir le prix.");
+      if(r.pru==null||r.nat==null)return void(err.textContent="Entre le taux de change pour convertir le prix.");
       var date=$("#f-date").value;if(!date)return void(err.textContent="Entre la date d'achat.");
       if((r.st!=null)!==(r.ob!=null))return void(err.textContent="Renseigne le stop et l'objectif ensemble, ou aucun des deux.");
       var man=num("#f-man");
       var pos={id:p?p.id:uid(),code:r.e.c,nom:r.e.connu?NOM(r.e.c):r.e.c,tick:r.e.connu?TICK(r.e.c):r.e.c.replace(/\.PA$/,""),dev:r.e.nd,qty:r.qty,pru:r.pru,pruNat:r.nat,
-        saisi:r.px,devSaisie:r.dvs,taux:r.e.nd==="$"?(r.tx||null):null,date:date,frais:r.fr,stop:r.st,obj:r.ob,manuel:r.e.connu?null:man,note:lireCom("#f-note")};
+        saisi:r.px,devSaisie:r.dvs,taux:r.e.nd!=="€"?(r.tx||null):null,date:date,frais:r.fr,stop:r.st,obj:r.ob,manuel:r.e.connu?null:man,note:lireCom("#f-note")};
       if(p)P.positions=P.positions.map(function(x){return x.id===p.id?pos:x});else P.positions.push(pos);
       var ok=sauver();fermer();if(!ok)alert("Impossible d'enregistrer sur cet appareil (navigation privée ?).");
       if(S.tab!=="portefeuille")location.hash="#portefeuille";else render();
@@ -2175,14 +2745,14 @@ function formVente(p){
   var h='<h2>Vendre '+esc(p.nom||NOM(p.code))+'</h2><p class="aide" style="margin:0">Position : '+nf(p.qty,p.qty%1?2:0)+' actions à '+eur(p.pru)+' de prix de revient.</p><form id="fv" novalidate><div class="champs">'+
    '<div class="champ"><label for="v-qty">Quantité vendue</label><input id="v-qty" type="number" step="any" min="0" inputmode="decimal" value="'+p.qty+'"></div>'+
    '<div class="champ"><label for="v-px">Prix de vente par action</label><input id="v-px" type="number" step="any" min="0" inputmode="decimal"></div>'+
-   (p.dev==="$"?'<div class="champ"><label for="v-dev">Devise du prix de vente</label><select id="v-dev"><option value="€">€ (euros)</option><option value="$">$ (dollars)</option></select></div><div class="champ"><label for="v-taux">Taux (1 € = … $)</label><input id="v-taux" type="number" step="any" min="0" inputmode="decimal" value="'+(D.taux?D.taux.toFixed(4):(p.taux||""))+'"></div>':"")+
+   (p.dev!=="€"?'<div class="champ"><label for="v-dev">Devise du prix de vente</label><select id="v-dev">'+optDev("€")+optDev(p.dev)+'</select></div><div class="champ"><label for="v-taux">Taux (1 € = … '+p.dev+')</label><input id="v-taux" type="number" step="any" min="0" inputmode="decimal" value="'+(txDe(p.dev)?txDe(p.dev).toFixed(4):(p.taux||""))+'"></div>':"")+
    '<div class="champ"><label for="v-date">Date de vente</label><input id="v-date" type="date" value="'+today()+'"></div>'+
    '<div class="champ"><label for="v-frais">Frais de vente (€, facultatif)</label><input id="v-frais" type="number" step="any" min="0" inputmode="decimal"></div>'+
    champCom("v-note","Commentaire de vente (facultatif)","",PH_VENTE)+'</div>'+(p.note?blocCom("Rappel de ton commentaire d'achat",p.note)+'<br>':"")+
    '<div class="recap" id="v-recap" aria-live="polite"></div><p class="erreur" id="v-err" role="alert"></p><div class="pied"><button type="button" class="btn" data-act="fermer">Annuler</button><button type="submit" class="btn pri">Enregistrer la vente</button></div></form>';
   ouvrir(h,function(){
     function calc(){
-      var q=num("#v-qty"),px=num("#v-px"),fr=num("#v-frais")||0,dv=p.dev==="$"?$("#v-dev").value:"€",tx=p.dev==="$"?num("#v-taux"):1,ve=null;
+      var q=num("#v-qty"),px=num("#v-px"),fr=num("#v-frais")||0,dv=p.dev!=="€"?$("#v-dev").value:"€",tx=p.dev!=="€"?num("#v-taux"):1,ve=null;
       if(px>0){if(dv==="€")ve=px;else if(tx>0)ve=px/tx}
       var out=null;
       if(ve!=null&&q>0&&q<=p.qty+1e-9){var fa=(p.frais||0)*q/p.qty,cost=p.pru*q+fa,pnl=ve*q-fr-cost;out={ve:ve,q:q,fa:fa,fr:fr,cost:cost,pnl:pnl,pct:cost?pnl/cost*100:0};
@@ -2194,7 +2764,7 @@ function formVente(p){
     $("#fv").addEventListener("submit",function(ev){
       ev.preventDefault();var r=calc(),err=$("#v-err");err.textContent="";
       if(!(r.q>0)||r.q>p.qty+1e-9)return void(err.textContent="La quantité vendue doit être comprise entre 0 et "+nf(p.qty,p.qty%1?2:0)+".");
-      if(!r.out)return void(err.textContent=p.dev==="$"?"Entre le prix de vente et, si besoin, le taux EUR/USD.":"Entre le prix de vente par action.");
+      if(!r.out)return void(err.textContent=p.dev!=="€"?"Entre le prix de vente et, si besoin, le taux de change.":"Entre le prix de vente par action.");
       var date=$("#v-date").value;if(!date)return void(err.textContent="Entre la date de vente.");
       P.trades.push({id:uid(),code:p.code,nom:p.nom||NOM(p.code),tick:p.tick,dev:p.dev,qty:r.q,pru:p.pru,vente:r.out.ve,dateAchat:p.date,dateVente:date,
         frais:r.out.fa+r.out.fr,pnl:r.out.pnl,pnlPct:r.out.pct,noteAchat:p.note||"",noteVente:lireCom("#v-note")});
@@ -2211,7 +2781,7 @@ var CLE_AL="alertes_iphone_ha",CLE_GH="cle_github_ha";
 var ENVOI={busy:false,err:null,tm:null};
 function lireLS(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function cleGH(){return window.nacl&&window.BigInt?lireLS(CLE_GH):null}
-function texteAlertes(){return JSON.stringify(P.positions.filter(function(p){return p.stop!=null&&p.date}).map(function(p){return {c:p.code,s:p.stop,d:p.date}}).sort(function(a,b){return a.c<b.c?-1:a.c>b.c?1:a.d<b.d?-1:a.d>b.d?1:a.s-b.s}))}
+function texteAlertes(){return JSON.stringify(P.positions.filter(function(p){return p.stop!=null&&p.date&&!autreDev(p)}).map(function(p){return {c:p.code,s:p.stop,d:p.date}}).sort(function(a,b){return a.c<b.c?-1:a.c>b.c?1:a.d<b.d?-1:a.d>b.d?1:a.s-b.s}))}
 /* BLAKE2b, 24 octets : nonce du chiffrement attendu par GitHub (crypto_box_seal de libsodium) */
 function blake24(m){
   var B=BigInt,M64=(B(1)<<B(64))-B(1),IV=["6a09e667f3bcc908","bb67ae8584caa73b","3c6ef372fe94f82b","a54ff53a5f1d36f1","510e527fade682d1","9b05688c2b3e6c1f","1f83d9abfb41bd6b","5be0cd19137e2179"].map(function(x){return B("0x"+x)});
@@ -2435,8 +3005,8 @@ def _reconstruire(h, apres):
 
 
 def _par_marche(codes):
-    """Paris et États-Unis sont téléchargés séparément : fuseaux horaires et calendriers différents."""
-    return [[c for c in codes if c.endswith(".PA")], [c for c in codes if not c.endswith(".PA")]]
+    """Chaque Bourse est téléchargée séparément : fuseaux horaires et calendriers différents."""
+    return [g for g in ([c for c in codes if marche(c) == m] for m in MARCHES) if g]
 
 
 def telecharger(codes):
@@ -3048,7 +3618,7 @@ def diagnostic_essai(donnees, analyses, demo):
         return None
 
 
-def construire_donnees(donnees, zones, demo, taux=None):
+def construire_donnees(donnees, zones, demo, taux=None, changes=None):
     """Toutes les données affichées par la page (le calcul reste ici, l'affichage se fait dans le navigateur)."""
     signaux, repli, cours, histo, analyses = [], [], {}, [], {}
     for code, df in donnees.items():
@@ -3088,8 +3658,8 @@ def construire_donnees(donnees, zones, demo, taux=None):
     codes_signal = {s["c"] for s in signaux}
     # ventes selon les règles officielles, pour toutes les actions (la page ne garde que celles du portefeuille) : [jour du doji, jour du signal]
     ventes, seances = {}, {}
-    for marche, codes in (("€", [c for c in donnees if devise(c) == "€"]), ("$", [c for c in donnees if devise(c) == "$"])):
-        seances[marche] = [f"{d:%Y-%m-%d}" for d in sorted({d for c in codes for d in donnees[c].index[-SEANCES_VENTE:]})[-SEANCES_VENTE:]]
+    for codes in _par_marche(list(donnees)):
+        seances[marche(codes[0])] = [f"{d:%Y-%m-%d}" for d in sorted({d for c in codes for d in donnees[c].index[-SEANCES_VENTE:]})[-SEANCES_VENTE:]]
     for code, a in analyses.items():
         i = np.flatnonzero(a.vente.values)
         i = i[i >= max(1, len(a) - SEANCES_VENTE)]
@@ -3102,14 +3672,17 @@ def construire_donnees(donnees, zones, demo, taux=None):
     ordre = list(dict.fromkeys(prioritaires + sorted(donnees)))
     evt, evt_n = evenements(ordre, demo)
     DIAG["evt_n"], DIAG["evt_total"], DIAG["evt_avec"] = evt_n, len(ordre), len(evt)
+    # simulateur et essais : toujours la liste d'origine, pour ne pas changer les règles officielles 2027
+    d_sim, a_sim = {c: df for c, df in donnees.items() if c in ZONES_SIM}, {c: a for c, a in analyses.items() if c in ZONES_SIM}
     return {"ventes": ventes, "seances": seances, "duree_vente": REGLES_OFFICIELLES["duree_max"], "evt": evt, "evt_n": evt_n, "histo": histo, "maj": f"{dt.datetime.now(ZoneInfo('Europe/Paris')):%d/%m/%Y à %H:%M}", "seance": f"{derniere:%d/%m/%Y}",
-            "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "sem": SEMAINES_TENDANCE,
-            "indices": indices_mensuels(demo), "sim": simulation(donnees, analyses, taux, demo), "essai": simulation(donnees, analyses, taux, demo, True), "test_a": resume_test_a(donnees, analyses, taux, demo), "test_b": resume_test_b(donnees, taux, demo), "diag": diagnostic_essai(donnees, analyses, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
+            "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "tx": {d: _num(v, 5) for d, v in (changes or {}).items()}, "fx": CHANGES,
+            "dv": {c: devise(c) for c in donnees if devise(c) != ("€" if c.endswith(".PA") else "$")}, "ordre": list(ACTIONS) + list(EUROPE), "sem": SEMAINES_TENDANCE,
+            "indices": indices_mensuels(demo), "sim": simulation(d_sim, a_sim, taux, demo), "essai": simulation(d_sim, a_sim, taux, demo, True), "test_a": resume_test_a(d_sim, a_sim, taux, demo), "test_b": resume_test_b(d_sim, taux, demo), "diag": diagnostic_essai(d_sim, a_sim, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
             "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
-def construire_rapport(donnees, zones, demo, taux=None):
-    data = json.dumps(construire_donnees(donnees, zones, demo, taux), ensure_ascii=False,
+def construire_rapport(donnees, zones, demo, taux=None, changes=None):
+    data = json.dumps(construire_donnees(donnees, zones, demo, taux, changes), ensure_ascii=False,
                       separators=(",", ":")).replace("<", "\\u003c")
     try:                                             # sans ce fichier, la page marche mais n'envoie pas la liste toute seule
         nacl = (Path(__file__).resolve().parent / "nacl-fast.min.js").read_text(encoding="utf-8")
@@ -3133,12 +3706,14 @@ def main():
         sys.exit("Aucune donnée reçue : vérifiez la connexion ou mettez yfinance à jour.")
     sortie = Path("tableau_de_bord.html").resolve()
     taux = taux_eurusd(demo)
-    sortie.write_text(construire_rapport(donnees, zones, demo, taux), encoding="utf-8")
+    changes = taux_changes(demo, taux)
+    sortie.write_text(construire_rapport(donnees, zones, demo, taux, changes), encoding="utf-8")
     print(f"Tableau de bord créé : {sortie}")
     manquants = sorted(c for c in zones if c not in donnees)
     print(f"VERIFICATION : {len(donnees)} actions analysées sur {len(zones)}"
           + (f" ; sans données ({len(manquants)}) : {', '.join(manquants[:40])}{' …' if len(manquants) > 40 else ''}" if manquants else ""))
     print("VERIFICATION : taux EUR/USD " + (f"{taux:.4f}" if taux else "indisponible (les équivalents en euros seront absents)"))
+    print("VERIFICATION : autres taux de change : " + (", ".join(f"{d} {v:.4f}" for d, v in changes.items() if d != "$") or "indisponibles"))
     derniere = max(df.index[-1] for df in donnees.values())
     print(f"VERIFICATION : dernière séance {derniere:%d/%m/%Y}")
     print("VERIFICATION : indices pour la comparaison : " + (str(DIAG["indices_n"]) + " sur 3" if "indices_n" in DIAG else "voir ci-dessous") + (" ; erreur : " + DIAG["indices_erreur"] if "indices_erreur" in DIAG else ""))

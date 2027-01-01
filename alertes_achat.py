@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 import alertes_vente
-from scanner_heikin_ashi import analyser, telecharger, niveaux, devise, taux_eurusd, ZONES, NOMS, SEMAINES_TENDANCE, ticker_prt
+from scanner_heikin_ashi import analyser, telecharger, niveaux, devise, taux_changes, decimales, ZONES, NOMS, SEMAINES_TENDANCE, ticker_prt
 
 SERVEUR = "https://ntfy.sh/"
 FICHIER_ETAT = Path("etat_alertes.json")
@@ -55,18 +55,19 @@ def trouver_signaux(donnees):
 
 def message(code, date, cours, d, n, taux=None):
     nom = NOMS.get(code, code)
-    dv = devise(code)
+    dv, k = devise(code), decimales(cours)
     titre = f"Doji en repli : {nom} ({ticker_prt(code)})"
     texte = (f"Bougie doji du {date:%d/%m} sous la MM50 ({d.ecart:+.1f} %), "
              f"{int(d.jours_sous)} séance(s) sous la MM50.\n"
              f"Avant le repli : {d.hausse_avant:+.0f} % sur {SEMAINES_TENDANCE} semaines.\n"
-             f"Clôture {cours:.2f} {dv} · {ZONES.get(code, '')}\n"
-             f"Stop {n['stop']:.2f} {dv} (−{n['risque_pct']:.1f} %) · Objectif MM50 {n['objectif']:.2f} {dv} (+{n['gain_pct']:.1f} %)\n"
-             + (f"À l'ouverture : acheter seulement entre {n['ouv_min']:.2f} et {n['objectif']:.2f} {dv}\n" if n["ouv_min"] < n["objectif"]
+             f"Clôture {cours:.{k}f} {dv} · {ZONES.get(code, '')}\n"
+             f"Stop {n['stop']:.{k}f} {dv} (−{n['risque_pct']:.1f} %) · Objectif MM50 {n['objectif']:.{k}f} {dv} (+{n['gain_pct']:.1f} %)\n"
+             + (f"À l'ouverture : acheter seulement entre {n['ouv_min']:.{k}f} et {n['objectif']:.{k}f} {dv}\n" if n["ouv_min"] < n["objectif"]
                 else "Pas d'achat selon les règles 2027 : stop trop proche de la MM50\n")
              + f"Gain/risque {n['ratio']:.1f} : {n['verdict']}")
-    if taux and dv == "$":
-        texte += (f"\nEn euros (1 € = {taux:.4f} $) : cours ≈ {cours / taux:.2f} € · stop ≈ {n['stop'] / taux:.2f} € "
+    taux = (taux or {}).get(dv)
+    if taux:
+        texte += (f"\nEn euros (1 € = {taux:.4f} {dv}) : cours ≈ {cours / taux:.2f} € · stop ≈ {n['stop'] / taux:.2f} € "
                   f"· objectif ≈ {n['objectif'] / taux:.2f} €")
     return titre, texte, "https://fr.finance.yahoo.com/quote/" + quote(code)
 
@@ -86,7 +87,7 @@ def main():
         sys.exit("Aucune donnée reçue : Yahoo Finance n'a rien renvoyé.")
     signaux = trouver_signaux(donnees)
     etat = charger_etat()
-    taux = taux_eurusd() if signaux else None
+    taux = taux_changes() if signaux else None
     nouveaux = []
     for code, date, cours, d, n in signaux:
         cle = f"{code}|{date}"
