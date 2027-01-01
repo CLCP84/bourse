@@ -1498,6 +1498,8 @@ a.nom:hover{color:var(--lien)}
 .tag{font-size:12px;color:var(--ink2);background:var(--chip);border-radius:999px;padding:1px 9px}
 .tag.new{background:var(--er-solid);color:var(--er-on);font-weight:600}
 .tag.pea{background:none;color:var(--lien);box-shadow:inset 0 0 0 1px var(--lien);font-weight:600}
+.tag.tk-nom{color:var(--ink);font-weight:650}
+.infos{display:inline-flex;gap:6px;vertical-align:middle;white-space:nowrap}
 .px{text-align:right;white-space:nowrap}
 .px b{display:block;font-size:20px;line-height:1.2;letter-spacing:-.015em}
 .px small{display:block;color:var(--ink2);font-size:13px}
@@ -1724,6 +1726,8 @@ var NOM=function(c){return D.noms[c]||c};
 var TICK=function(c){return D.ticks[c]||c.replace(/\.PA$/,"")};
 /* marqueur PEA des fiches : 1 = éligible, 2 = à vérifier auprès du courtier, absent = non éligible ou inconnu */
 var PEA=function(c){var e=(D.pea||{})[c];return e===1?'<span class="tag pea">PEA</span>':(e===2?'<span class="tag">PEA à vérifier</span>':"")};
+/* Aperçu : ticker en étiquette, puis PEA, PEA à vérifier ou Hors PEA (rien si l'action n'est pas suivie) */
+var FICHE=function(c){return ' <span class="infos"><span class="tag tk-nom">'+esc(TICK(c))+'</span>'+(PEA(c)||(D.ticks[c]?'<span class="tag">Hors PEA</span>':""))+'</span>'};
 var AUTRES="Autre Europe";
 var ZONE=function(c){return D.zones[c]||""};
 var ORDRE=D.ordre;
@@ -2051,18 +2055,18 @@ function vueApercu(){
   var al=T.ok.filter(function(r){return etatPos(r.p,r.v)});
   if(al.length){
     h+='<section><h2>À traiter</h2><ul class="liste">'+al.map(function(r){var e=etatPos(r.p,r.v);
-      return '<li class="li"><div><b>'+esc(NOM(r.p.code))+'</b> <span class="tick">'+esc(TICK(r.p.code))+'</span></div><div class="dr"><span class="etat '+e+'">'+ICS[e]+(e==="ko"?"Stop atteint":"Objectif atteint")+'</span></div></li>'}).join("")+'</ul></section>';
+      return '<li class="li"><div><b>'+esc(NOM(r.p.code))+'</b>'+FICHE(r.p.code)+'</div><div class="dr"><span class="etat '+e+'">'+ICS[e]+(e==="ko"?"Stop atteint":"Objectif atteint")+'</span></div></li>'}).join("")+'</ul></section>';
   }
   if(vide){
     h+='<section><div class="vide"><b>Ton portefeuille est vide</b>Ajoute une action que tu as achetée pour suivre son gain ou sa perte, son stop et son objectif.<br><button type="button" class="btn pri" data-act="ajout">Ajouter une position</button></div></section>';
   }
   h+='<section class="duo"><div><h2>Signaux du jour <span class="n">'+D.signaux.length+'</span></h2>';
   var sig=D.signaux.slice().sort(function(a,b){return b.ratio-a.ratio}).slice(0,5);
-  h+=sig.length?'<ul class="liste">'+sig.map(function(s){var k=cours(s.c);return '<li class="li"><div><a class="nom" style="font-size:15px" href="'+yahoo(s.c)+'" target="_blank" rel="noopener">'+esc(NOM(s.c))+'</a> <span class="tick">'+esc(TICK(s.c))+'</span><div class="meta">Stop −'+nf(s.risque,1)+' %, objectif +'+nf(s.gain,1)+' %</div>'+(k?jauge({stop:s.stop,obj:s.obj,prix:k[0],dv:dev(s.c),mini:true,aria:"Place du cours entre le stop et l'objectif"}):"")+'</div><div class="dr"><b>'+(k?nf(k[0])+" "+dev(s.c):"")+'</b><div>'+rr(s.ratio)+'</div></div></li>'}).join("")+'</ul><div class="actions"><button type="button" class="btn petit sec" data-act="aller" data-t="signaux">Voir tous les signaux</button></div>'
+  h+=sig.length?'<ul class="liste">'+sig.map(function(s){var k=cours(s.c);return '<li class="li"><div><a class="nom" style="font-size:15px" href="'+yahoo(s.c)+'" target="_blank" rel="noopener">'+esc(NOM(s.c))+'</a>'+FICHE(s.c)+'<div class="meta">Stop −'+nf(s.risque,1)+' %, objectif +'+nf(s.gain,1)+' %</div>'+(k?jauge({stop:s.stop,obj:s.obj,prix:k[0],dv:dev(s.c),mini:true,aria:"Place du cours entre le stop et l'objectif"}):"")+'</div><div class="dr"><b>'+(k?nf(k[0])+" "+dev(s.c):"")+'</b><div>'+rr(s.ratio)+'</div></div></li>'}).join("")+'</ul><div class="actions"><button type="button" class="btn petit sec" data-act="aller" data-t="signaux">Voir tous les signaux</button></div>'
     :'<div class="vide">Aucun signal des règles officielles 2027 à la dernière séance.</div>';
   h+='</div><div><h2>Plus fortes hausses de la séance</h2>';
   var mx=Math.max.apply(null,D.top.map(function(x){return x.perf})),top=D.top.slice(0,6);
-  h+=top.length?'<ul class="liste">'+top.map(function(x,i){return '<li class="li"><div><span class="rang">'+(i+1)+'</span><a class="nom" style="font-size:15px" href="'+yahoo(x.c)+'" target="_blank" rel="noopener">'+esc(NOM(x.c))+'</a> <span class="tick">'+esc(TICK(x.c))+'</span><div class="barre-p" style="width:'+Math.max(6,x.perf/mx*100).toFixed(0)+'%"></div></div><div class="dr"><b>'+nf(x.cours)+" "+dev(x.c)+'</b><div>'+pill(x.perf,pc(x.perf))+'</div></div></li>'}).join("")+'</ul>':'<div class="vide">Classement indisponible.</div>';
+  h+=top.length?'<ul class="liste">'+top.map(function(x,i){return '<li class="li"><div><span class="rang">'+(i+1)+'</span><a class="nom" style="font-size:15px" href="'+yahoo(x.c)+'" target="_blank" rel="noopener">'+esc(NOM(x.c))+'</a>'+FICHE(x.c)+'<div class="barre-p" style="width:'+Math.max(6,x.perf/mx*100).toFixed(0)+'%"></div></div><div class="dr"><b>'+nf(x.cours)+" "+dev(x.c)+'</b><div>'+pill(x.perf,pc(x.perf))+'</div></div></li>'}).join("")+'</ul>':'<div class="vide">Classement indisponible.</div>';
   h+='</div></section>';
   if(st){
     var pts=cumul();
