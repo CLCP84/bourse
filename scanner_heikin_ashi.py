@@ -70,9 +70,9 @@ for _zone, _liste in EUROPE.items():
     for _code in _liste.split():
         ZONES[_code] = f"{ZONES[_code]} + {_zone}" if _code in ZONES else _zone
 
-# Marqueur « PEA » des fiches (établi le 01/01/2027). Critères officiels (BOI-RPPM-RCM-40-50-20-20, § 260 à 295) : siège de la société dans
+# Étiquettes « Bourse Direct », « PEA » et « CTO » des actions (établi le 01/01/2027). Critères officiels (BOI-RPPM-RCM-40-50-20-20, § 260 à 295) : siège de la société dans
 # l'Union européenne, en Norvège, en Islande ou au Liechtenstein, et impôt sur les sociétés normal. La Bourse de cotation ne compte pas.
-# Foncières cotées (SIIC et équivalents européens) exclues. Une action absente des deux listes n'a pas de marqueur : toute nouvelle action
+# Foncières cotées (SIIC et équivalents européens) exclues. Une action absente des deux listes est marquée « CTO » : toute nouvelle action
 # doit donc y être ajoutée à la main, après vérification de son siège.
 PEA = set("""
 AC.PA AI.PA AIR.PA ALO.PA MT.PA CS.PA BNP.PA EN.PA CAP.PA CA.PA ACA.PA BN.PA DSY.PA EDEN.PA ENGI.PA EL.PA ERF.PA RMS.PA KER.PA LR.PA OR.PA MC.PA ML.PA
@@ -103,6 +103,9 @@ VNA.DE ZAL.DE
 # (VOW3.DE, HEN3.DE), régime fiscal particulier (FRO.OL, HAUTO.OL, INDU-C.ST, INVE-B.ST, GRP.L), sociétés irlandaises ou
 # néerlandaises cotées seulement aux États-Unis (souvent refusées par les courtiers ; LIN et PNR paient leur impôt au Royaume-Uni).
 PEA_A_VERIFIER = set("SESG.PA ACN ALLE AON CRH ETN JCI LIN LYB MDT NXPI PNR STX SW STE TEL TT WTW FRO.OL HAUTO.OL ABN.AS INDU-C.ST INVE-B.ST GRP.L HEN3.DE VOW3.DE".split())
+# Actions éligibles marquées « Bourse Direct » : cotées sur les Bourses de sa grille de tarifs 2026 (Paris, Amsterdam, Bruxelles, Francfort,
+# Madrid, Lisbonne). C'est probable, pas garanti action par action. Les autres actions éligibles gardent « PEA ».
+BOURSE_DIRECT = {c for c in PEA if c.endswith((".PA", ".AS", ".BR", ".DE", ".MC", ".LS"))}
 
 # Bourses : fin du code Yahoo -> (devise de cotation, fuseau horaire, heure de clôture officielle). "US" : codes sans suffixe.
 MARCHES = {
@@ -1498,6 +1501,7 @@ a.nom:hover{color:var(--lien)}
 .tag{font-size:12px;color:var(--ink2);background:var(--chip);border-radius:999px;padding:1px 9px}
 .tag.new{background:var(--er-solid);color:var(--er-on);font-weight:600}
 .tag.pea{background:none;color:var(--lien);box-shadow:inset 0 0 0 1px var(--lien);font-weight:600}
+.tag.bd{background:var(--lien);color:var(--page)}
 .tag.tk-nom{color:var(--ink);font-weight:650}
 .infos{display:inline-flex;gap:6px;vertical-align:middle;white-space:nowrap}
 .px{text-align:right;white-space:nowrap}
@@ -1724,10 +1728,10 @@ var pill=function(v,txt){return '<span class="pill '+(v>0?"g":(v<0?"p":""))+'">'
 
 var NOM=function(c){return D.noms[c]||c};
 var TICK=function(c){return D.ticks[c]||c.replace(/\.PA$/,"")};
-/* marqueur PEA des fiches : 1 = éligible, 2 = à vérifier auprès du courtier, absent = non éligible ou inconnu */
-var PEA=function(c){var e=(D.pea||{})[c];return e===1?'<span class="tag pea">PEA</span>':(e===2?'<span class="tag">PEA à vérifier</span>':"")};
-/* Aperçu : ticker en étiquette, puis PEA, PEA à vérifier ou Hors PEA (rien si l'action n'est pas suivie) */
-var FICHE=function(c){return ' <span class="infos"><span class="tag tk-nom">'+esc(TICK(c))+'</span>'+(PEA(c)||(D.ticks[c]?'<span class="tag">Hors PEA</span>':""))+'</span>'};
+/* étiquette d'une action : 3 = éligible PEA et sans doute chez Bourse Direct, 1 = éligible PEA, 2 = à vérifier, sinon CTO (rien si l'action n'est pas suivie) */
+var PEA=function(c){var e=(D.pea||{})[c];return e===3?'<span class="tag pea bd">Bourse Direct</span>':(e===1?'<span class="tag pea">PEA</span>':(e===2?'<span class="tag">PEA à vérifier</span>':(D.ticks[c]?'<span class="tag">CTO</span>':"")))};
+/* Aperçu : ticker en étiquette, puis l'étiquette de l'action */
+var FICHE=function(c){return ' <span class="infos"><span class="tag tk-nom">'+esc(TICK(c))+'</span>'+PEA(c)+'</span>'};
 var AUTRES="Autre Europe";
 var ZONE=function(c){return D.zones[c]||""};
 var ORDRE=D.ordre;
@@ -3772,7 +3776,7 @@ def construire_donnees(donnees, zones, demo, taux=None, changes=None):
             "demo": bool(demo), "n": len(donnees), "total": len(zones), "taux": _num(taux, 5) if taux else None, "tx": {d: _num(v, 5) for d, v in (changes or {}).items()}, "fx": CHANGES,
             "dv": {c: devise(c) for c in donnees if devise(c) != ("€" if c.endswith(".PA") else "$")}, "ordre": list(ACTIONS) + list(EUROPE), "sem": SEMAINES_TENDANCE,
             "indices": indices_mensuels(demo), "sim": simulation(d_sim, a_sim, taux, demo), "essai": simulation(d_sim, a_sim, taux, demo, True), "test_a": resume_test_a(d_sim, a_sim, taux, demo), "test_b": resume_test_b(d_sim, taux, demo), "test_c": resume_test_c(donnees, analyses, taux, demo), "test_d": resume_test_d(d_sim, a_sim, taux, demo), "diag": diagnostic_essai(d_sim, a_sim, demo), "prt": URL_PRT, "noms": {c: NOMS.get(c, c) for c in donnees}, "zones": {c: zones[c] for c in donnees},
-            "pea": {c: 1 if c in PEA else 2 for c in donnees if c in PEA or c in PEA_A_VERIFIER}, "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
+            "pea": {c: 3 if c in BOURSE_DIRECT else 1 if c in PEA else 2 for c in donnees if c in PEA or c in PEA_A_VERIFIER}, "ticks": {c: ticker_prt(c) for c in donnees}, "cours": cours, "signaux": signaux, "repli": repli, "top": top}
 
 
 def construire_rapport(donnees, zones, demo, taux=None, changes=None):
