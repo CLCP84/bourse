@@ -18,10 +18,11 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
-from scanner_heikin_ashi import ZONES
+from scanner_heikin_ashi import CHANGES, MARCHES, ZONES, _par_marche, marche
 
 TAILLE_LOT = 100
 FX = "EURUSD=X"
+TAUX = [c for c, _ in CHANGES.values()]      # EUR/USD et les autres taux de change
 
 
 def extraire(df, lot, tz):
@@ -55,10 +56,9 @@ def extraire(df, lot, tz):
     return sortie
 
 
-def corriger(res, df, lot, tz, maintenant=None):
+def corriger(res, df, lot, tz, fin, maintenant=None):
     """Remplace par les clôtures officielles, lues dans les bougies journalières. La dernière bougie de 5 minutes
-    ne contient pas le fixing de clôture de Paris (17 h 35) : la veille, et le cours une fois la séance finie."""
-    fin = dt.time(17, 35) if tz == "Europe/Paris" else dt.time(16, 0)
+    ne contient pas le fixing de clôture (17 h 35 à Paris) : la veille, et le cours une fois la séance finie. `fin` : heure de clôture sur place."""
     maintenant = maintenant or dt.datetime.now(ZoneInfo(tz))
     for c in lot:
         try:
@@ -91,11 +91,10 @@ def telecharger(yf, lot):
 
 
 def collecter(yf):
-    codes = list(ZONES)
-    marches = [([c for c in codes if c.endswith(".PA")], "Europe/Paris"),
-               ([c for c in codes if not c.endswith(".PA")], "America/New_York")]
     res = {}
-    for liste, tz in marches:
+    for liste in _par_marche(list(ZONES)):
+        _, tz, (heure, minute) = MARCHES[marche(liste[0])]
+        fin = dt.time(heure, minute)
         for i in range(0, len(liste), TAILLE_LOT):
             lot = liste[i:i + TAILLE_LOT]
             try:
@@ -112,11 +111,11 @@ def collecter(yf):
         for i in range(0, len(liste), TAILLE_LOT):
             lot = liste[i:i + TAILLE_LOT]
             try:
-                corriger(res, telecharger_jour(yf, lot), lot, tz)
+                corriger(res, telecharger_jour(yf, lot), lot, tz, fin)
             except Exception as e:
                 print("  clôtures officielles non lues pour un lot :", str(e)[:80])
     try:
-        res.update(extraire(telecharger(yf, [FX]), [FX], "UTC"))
+        res.update(extraire(telecharger(yf, TAUX), TAUX, "UTC"))
     except Exception:
         pass
     for e in res.values():
@@ -139,7 +138,7 @@ def main():
     else:
         import yfinance as yf
         res = collecter(yf)
-    total = len(ZONES) + 1
+    total = len(ZONES) + len(TAUX)
     print(f"VERIFICATION : prix reçus pour {len(res)} codes sur {total}")
     if FX not in res:
         print("VERIFICATION : taux EUR/USD indisponible")

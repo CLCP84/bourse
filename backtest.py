@@ -265,7 +265,7 @@ def resume_court(sections):
 
 def main():
     demo = "--demo" in sys.argv
-    codes = list(s.ZONES)
+    codes = list(s.ZONES_SIM)
     donnees = (s.donnees_demo if demo else s.telecharger)(codes)
     if not donnees:
         sys.exit("Aucune donnée reçue : Yahoo Finance n'a rien renvoyé.")

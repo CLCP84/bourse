@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from scanner_heikin_ashi import NOMS, devise
+from scanner_heikin_ashi import NOMS, decimales, devise
 
 SERVEUR = "https://ntfy.sh/"
 PAGE = "https://clcp84.github.io/bourse/#portefeuille"
@@ -53,7 +53,7 @@ def stop_atteint(stop, achat, cours):
 
 
 def nombre(x):
-    return f"{x:,.2f}".replace(",", " ").replace(".", ",")
+    return f"{x:,.{decimales(x)}f}".replace(",", " ").replace(".", ",")
 
 
 def message(code, stop, cours, motif):
